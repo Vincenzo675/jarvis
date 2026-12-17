@@ -11,90 +11,140 @@ Jarvis - Loki-Xer
 
 const plugins = require("../lib/system");
 const { System, isPrivate, config } = require("../lib");
-const { hostname, uptime } = require("os");
+const { uptime } = require("os");
 const { version } = require('../package.json');
-const fancy = require('./client/fancy');
-const { isUrl, readMore, clockString } = require('./client/');
+const { isUrl, clockString } = require('./client/');
+
+const menuSessions = new Map();
+const MAX_MENU_SESSIONS = 100;
+
+function getCategorizedCommands(filterType = null) {
+    const byCategory = new Map();
+    for (const command of plugins.commands) {
+        if (!command.pattern || command.dontAddCommandList) continue;
+        const match = command.pattern.toString().match(/(\W*)([A-Za-züşiğ öç1234567890]*)/);
+        const cmd = match && match[2] ? match[2].trim() : "";
+        if (!cmd) continue;
+
+        const type = (command.type || "misc").toLowerCase();
+        if (filterType && type !== filterType) continue;
+
+        if (!byCategory.has(type)) byCategory.set(type, []);
+        byCategory.get(type).push({ cmd, desc: command.desc || "" });
+    }
+
+    const categories = [...byCategory.keys()].sort();
+    for (const cat of categories) {
+        byCategory.get(cat).sort((a, b) => a.cmd.localeCompare(b.cmd));
+    }
+    return { categories, byCategory };
+}
+
+function buildHeader(message) {
+    const [botName, ownerName] = config.BOT_INFO.split(';');
+    const [date, time] = new Date().toLocaleString("en-IN", { timeZone: config.TIMEZONE }).split(",");
+    return `╭━━━〔 ${botName || "Pivi"} ⁩〕━━━┈⊷
+┃⛯╭──────────────
+┃⛯│ *owner* : ${ownerName || botName || "Vince"}
+┃⛯│ *user* : ${(message.pushName || "User").replace(/[\r\n]+/gm, "")}
+┃⛯│ *plugins* : ${plugins.commands.length}
+┃⛯│ *prefix* : ${message.prefix}
+┃⛯│ *date* : ${date}
+┃⛯│ *time* : ${time}
+┃⛯│ *uptime* : ${clockString(uptime())}
+┃⛯│ *version* : ᴠ${version}
+┃⛯╰──────────────
+╰━━━━━━━━━━━━━━━┈⊷`;
+}
+
+function formatCategoryBlock(cat, cmds, prefix = "") {
+    let block = `╭━━━〔 *${cat.toUpperCase()} MENU* 〕━━━┈⊷\n`;
+    for (const { cmd, desc } of cmds) {
+        block += `┃ ☍ *${prefix}${cmd}*${desc ? ` — _${desc}_` : ""}\n`;
+    }
+    block += `╰━━━━━━━━━━━━━━━┈⊷`;
+    return block;
+}
+
+function saveMenuSession(sent, categories) {
+    const id = sent?.key?.id || sent?.id;
+    if (!id) return;
+    if (menuSessions.size >= MAX_MENU_SESSIONS) {
+        const oldestKey = menuSessions.keys().next().value;
+        menuSessions.delete(oldestKey);
+    }
+    menuSessions.set(id, { categories });
+}
 
 System({
     pattern: 'menu',
     fromMe: isPrivate,
     dontAddCommandList: true
 }, async (message, match) => {
-    let [date, time] = new Date().toLocaleString("en-IN", { timeZone: config.TIMEZONE }).split(",");
-    
-    let filterType = match ? match.trim().toUpperCase() : null;
+    const filterType = match ? match.trim().toLowerCase() : null;
+    const { categories, byCategory } = getCategorizedCommands(filterType);
 
-    
-    
-    let menu = `╭━━━〔 ${config.BOT_INFO.split(';')[0]} ⁩〕━━━┈⊷
-┃⛯╭──────────────
-┃⛯│ *owner* :  ${config.BOT_INFO.split(';')[0]}
-┃⛯│ *user* : ${message.pushName.replace(/[\r\n]+/gm, "")}
-┃⛯│ *plugins* : ${plugins.commands.length}
-┃⛯│ *prefix* : ${message.prefix}
-┃⛯│ *date* : ${date}
-┃⛯│ *time* : ${time}
-┃⛯│ *uptime* : ${clockString(uptime())} 
-┃⛯│ *version* : ᴠ${version}
-┃⛯╰──────────────
-╰━━━━━━━━━━━━━━━┈⊷
-${await readMore()}
-╭━━━━━━━━━━━━━━━┈⊷\n╽`;
-    let cmnd = [];
-    let cmd;
-    let category = [];
-    plugins.commands.map((command, num) => {
-        if (command.pattern) {
-            cmd = command.pattern.toString().match(/(\W*)([A-Za-züşiğ öç1234567890]*)/)[2];
+    if (filterType) {
+        if (!categories.length) {
+            return await message.reply(`_No category found for "${match.trim()}"._`);
         }
-
-        if (!command.dontAddCommandList && cmd !== undefined) {
-            let type;
-            if (!command.type) {
-                type = "misc";
-            } else {
-                type = command.type.toLowerCase();
-            }
-            
-            if (filterType && type !== filterType) return;
-
-            cmnd.push({
-                cmd,
-                type: type
-            });
-
-            if (!category.includes(type)) category.push(type);
-        }
-    });
-    cmnd.sort();
-    category.sort().forEach((cmmd) => {
-        menu += `
-┃  ╭─────────────┈⊷
-┃  │  *${cmmd} ⏎*
-┃  ╰┬────────────┈⊷
-┃  ┌┤`;
-        let comad = cmnd.filter(({ type }) => type == cmmd);
-        comad.forEach(({ cmd }, num) => {
-            menu += `\n┃  │ ☍  *${cmd.trim()}*`;
-        });
-        menu += `\n┃  ╰─────────────┈⊷`;
-    });
-
-    menu += ` ╰━━━━━━━━━━━┈⊷\n`;
-    menu += `\nMade with 🤍`;
-
-    let url = `${config.BOT_INFO.split(';')[2]}`;
-    
-
-    if (isUrl(url)) {
-    let options = config.BOT_INFO.includes('&gif') ? { gifPlayback: true, caption: menu } : { caption: menu };  
-    url = url.replace(/&gif/g, '');
-        return await message.sendFromUrl(url,
-          options)
-    } else {
-        return await message.send(menu);
+        const text = `${buildHeader(message)}\n\n${formatCategoryBlock(categories[0], byCategory.get(categories[0]), message.prefix)}`;
+        return await message.send(text);
     }
+
+    let menu = `${buildHeader(message)}\n\n*Reply to this message with a number:*\n\n`;
+    categories.forEach((cat, i) => {
+        menu += `*${i + 1}.* ${cat} _(${byCategory.get(cat).length})_\n`;
+    });
+    menu += `*0.* all commands\n\n_Made with 🤍_`;
+
+    let url = config.BOT_INFO.split(';')[2] || "";
+    let sent;
+    if (isUrl(url)) {
+        const options = config.BOT_INFO.includes('&gif') ? { gifPlayback: true, caption: menu } : { caption: menu };
+        url = url.replace(/&gif/g, '');
+        sent = await message.sendFromUrl(url, options);
+    } else {
+        sent = await message.send(menu);
+    }
+    saveMenuSession(sent, categories);
+    return sent;
+});
+
+System({
+    on: "text",
+    fromMe: isPrivate,
+    dontAddCommandList: true
+}, async (message) => {
+    const quotedId = message.reply_message?.id;
+    if (!quotedId) return;
+
+    const session = menuSessions.get(quotedId);
+    if (!session) return;
+
+    const raw = (message.text || "").trim();
+    if (!/^\d+$/.test(raw)) return;
+
+    const choice = Number(raw);
+    const { categories } = session;
+    const { byCategory } = getCategorizedCommands();
+
+    if (choice === 0) {
+        let full = `${buildHeader(message)}\n\n`;
+        for (const cat of categories) {
+            const cmds = byCategory.get(cat);
+            if (cmds?.length) full += `${formatCategoryBlock(cat, cmds, message.prefix)}\n\n`;
+        }
+        return await message.reply(full.trim());
+    }
+
+    if (choice < 1 || choice > categories.length) {
+        return await message.reply(`_Please reply with a number between 0 and ${categories.length}._`);
+    }
+
+    const selected = categories[choice - 1];
+    const cmds = byCategory.get(selected) || [];
+    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
 });
 
 System({
