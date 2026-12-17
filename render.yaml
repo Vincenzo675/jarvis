@@ -1,7 +1,7 @@
 services:
   - type: web
     name: jarvis
-    repo: https://github.com/Loki-Xer/jarvis.git
+    repo: https://github.com/Vincenzo675/jarvis.git
     branch: main
     env: docker
     dockerfilePath: Dockerfile

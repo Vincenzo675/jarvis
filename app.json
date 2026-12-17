@@ -4,8 +4,8 @@
     "description": "Jarvis Multi Device whatsapp bot",
     "logo": "https://graph.org/file/58ea74675af7836579a3a.jpg",
     "keywords": ["nodejs"],
-    "repository": "https://github.com/Loki-Xer/Jarvis",
-    "website": "https://github.com/Loki-Xer/Jarvis",
+    "repository": "https://github.com/Vincenzo675/jarvis",
+    "website": "https://github.com/Vincenzo675/jarvis",
     "success_url": "/",
     "stack": "container",
     "env": {
