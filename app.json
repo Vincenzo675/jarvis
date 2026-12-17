@@ -12,7 +12,7 @@
         "BOT_INFO": {
             "description": "botname;ownername;image url",
             "required": true,
-            "value":"ᴊᴀʀᴠɪꜱ;ʟᴏᴋɪ-xᴇʀ;https://graph.org/file/1506e5842805b0968c5cf.mp4"
+            "value":"Pivi;Vince;https://graph.org/file/1506e5842805b0968c5cf.mp4"
         },
         "MENU_FONT": {
             "description": "type;plugin name, have to be less than 35",
@@ -22,7 +22,7 @@
         "AUDIO_DATA": {
             "description": "audio package name",
             "required": true,
-            "value":"ʟᴏᴋɪ-xᴇʀ;ᴊᴀʀᴠɪꜱ;https://graph.org/file/58ea74675af7836579a3a.jpg"
+            "value":"Vince;Pivi;https://graph.org/file/58ea74675af7836579a3a.jpg"
         },
         "WARN_COUNT": {
             "description": "warn count",
@@ -32,7 +32,7 @@
         "MEDIA_DATA": {
             "description": "media data that uses in list",
             "required": true,
-            "value":"ʟɪꜱᴛ ᴍᴇɴᴜ;ᴊᴀʀᴠɪꜱ-ᴍᴅ;https://graph.org/file/58ea74675af7836579a3a.jpg"
+            "value":"ʟɪꜱᴛ ᴍᴇɴᴜ;Pivi;https://graph.org/file/58ea74675af7836579a3a.jpg"
         },
         "HANDLER": {
             "description": "handler for bot. all so can be null or false",
@@ -59,7 +59,7 @@
         "STICKER_PACKNAME": {
             "description": "sticker package name",
             "required": true,
-            "value":"ʟᴏᴋɪ;ᴊᴀʀᴠɪꜱ"
+            "value":"Pivi;Vince"
         },
         "SUDO": {
             "description": "owner number of the bot",

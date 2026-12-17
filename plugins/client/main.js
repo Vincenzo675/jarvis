@@ -51,10 +51,10 @@ module.exports = {
       coverBuffer = await getBuffer(coverBuffer);
     };
     const writer = new id3(songbuffer);
-    writer.setFrame("TIT2", options.title || "jarvis").setFrame("TPE1", options.body ? [options.body] : ["Jarvis"]).setFrame("APIC", {
+    writer.setFrame("TIT2", options.title || "Pivi").setFrame("TPE1", options.body ? [options.body] : ["Pivi"]).setFrame("APIC", {
       type: 3,
       data: coverBuffer,
-      description: "powered by loki",
+      description: "powered by Vince",
     });
     writer.addTag();
     return Buffer.from(writer.arrayBuffer);
