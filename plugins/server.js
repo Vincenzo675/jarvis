@@ -10,7 +10,7 @@ Jarvis - Loki-Xer
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
 const { System, changeVar, setData, config: Config, platform: { heroku, koyeb, render, railway }, bot, isLid, shell } = require("../lib/");
-const REPO_URL = "https://github.com/Loki-Xer/jarvis.git";
+const REPO_URL = "https://github.com/Vincenzo675/jarvis.git";
 const { version } = require('../package.json');
 const simpleGit = require("simple-git");
 const fs = require('fs');
