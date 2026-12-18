@@ -7,7 +7,6 @@ const generalOptions = {
   ERROR_MSG: "Error messages",
   KICK_BLOCK: "Block kicked users",
   LOG_MSG: "Log messages",
-  NSFW: "NSFW commands",
   PM_BLOCKER: "Block private messages",
   READ_MSG: "Read messages",
   STARTING_MSG: "Starting message",
