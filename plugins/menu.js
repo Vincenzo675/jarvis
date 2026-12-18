@@ -83,12 +83,40 @@ function saveMenuSession(sent, categories) {
     menuSessions.set(id, { categories });
 }
 
+function formatFullMenu(message, categories, byCategory) {
+    let full = `${buildHeader(message)}\n\n`;
+    for (const cat of categories) {
+        const cmds = byCategory.get(cat);
+        if (cmds?.length) full += `${formatCategoryBlock(cat, cmds, message.prefix)}\n\n`;
+    }
+    return full.trim();
+}
+
+function buildMenuRows(categories, byCategory) {
+    const rows = categories.map((cat, i) => ({
+        title: `${i + 1}. ${cat.toUpperCase()} MENU`,
+        rowId: `menu:${cat}`,
+        description: `${byCategory.get(cat).length} commands`
+    }));
+    rows.push({
+        title: "0. ALL COMMANDS",
+        rowId: "menu:all",
+        description: "Show every command in all categories"
+    });
+    return rows;
+}
+
 System({
     pattern: 'menu',
     fromMe: isPrivate,
     dontAddCommandList: true
 }, async (message, match) => {
-    const filterType = match ? match.trim().toLowerCase() : null;
+    const filterType = match ? normalizeCategory(match.trim()) : null;
+    if (filterType === "all") {
+        const { categories, byCategory } = getCategorizedCommands();
+        return await message.reply(formatFullMenu(message, categories, byCategory));
+    }
+
     const { categories, byCategory } = getCategorizedCommands(filterType);
 
     if (filterType) {
@@ -99,23 +127,51 @@ System({
         return await message.send(text);
     }
 
-    let menu = `${buildHeader(message)}\n\n*Reply to this message with a number:*\n\n`;
-    categories.forEach((cat, i) => {
-        menu += `*${i + 1}.* ${cat} _(${byCategory.get(cat).length})_\n`;
-    });
-    menu += `*0.* all commands\n\n_Made with 🤍_`;
+    const [botName] = config.BOT_INFO.split(';');
+    const header = buildHeader(message);
+    const rows = buildMenuRows(categories, byCategory);
 
-    let url = config.BOT_INFO.split(';')[2] || "";
-    let sent;
-    if (isUrl(url)) {
-        const options = config.BOT_INFO.includes('&gif') ? { gifPlayback: true, caption: menu } : { caption: menu };
-        url = url.replace(/&gif/g, '');
-        sent = await message.sendFromUrl(url, options);
-    } else {
-        sent = await message.send(menu);
+    try {
+        return await message.client.sendMessage(message.jid, {
+            text: `${header}\n\n_Tap the button below to choose a menu._`,
+            footer: "Made with 🤍",
+            title: botName || "Pivi",
+            buttonText: "📋 Show Menu",
+            sections: [{ title: "Select a Menu", rows }]
+        }, { quoted: message.data });
+    } catch (_) {
+        const pollOptions = [
+            ...categories.map((cat, i) => ({ displayText: `${i + 1}. ${cat} (${byCategory.get(cat).length})`, id: `menu ${cat}` })),
+            { displayText: "0. all commands", id: "menu all" }
+        ];
+        return await message.send(`${header}\n\n*Select a menu:*`, {
+            values: pollOptions,
+            withPrefix: true,
+            participates: [message.sender]
+        }, "poll");
     }
-    saveMenuSession(sent, categories);
-    return sent;
+});
+
+System({
+    on: "all",
+    fromMe: isPrivate,
+    dontAddCommandList: true
+}, async (message) => {
+    const selectedRowId = message.data?.message?.listResponseMessage?.singleSelectReply?.selectedRowId;
+    if (!selectedRowId || !selectedRowId.startsWith("menu:")) return;
+
+    const selected = selectedRowId.slice(5);
+    const { categories, byCategory } = getCategorizedCommands();
+
+    if (selected === "all") {
+        return await message.reply(formatFullMenu(message, categories, byCategory));
+    }
+
+    const cmds = byCategory.get(selected);
+    if (!cmds?.length) {
+        return await message.reply(`_No commands found in "${selected}"._`);
+    }
+    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
 });
 
 System({
@@ -141,12 +197,7 @@ System({
     const { byCategory } = getCategorizedCommands();
 
     if (choice === 0) {
-        let full = `${buildHeader(message)}\n\n`;
-        for (const cat of categories) {
-            const cmds = byCategory.get(cat);
-            if (cmds?.length) full += `${formatCategoryBlock(cat, cmds, message.prefix)}\n\n`;
-        }
-        return await message.reply(full.trim());
+        return await message.reply(formatFullMenu(message, categories, byCategory));
     }
 
     if (choice < 1 || choice > categories.length) {
