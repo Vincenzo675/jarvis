@@ -92,20 +92,6 @@ function formatFullMenu(message, categories, byCategory) {
     return full.trim();
 }
 
-function buildMenuRows(categories, byCategory) {
-    const rows = categories.map((cat, i) => ({
-        title: `${i + 1}. ${cat.toUpperCase()} MENU`,
-        rowId: `menu:${cat}`,
-        description: `${byCategory.get(cat).length} commands`
-    }));
-    rows.push({
-        title: "0. ALL COMMANDS",
-        rowId: "menu:all",
-        description: "Show every command in all categories"
-    });
-    return rows;
-}
-
 System({
     pattern: 'menu',
     fromMe: isPrivate,
@@ -127,51 +113,30 @@ System({
         return await message.send(text);
     }
 
-    const [botName] = config.BOT_INFO.split(';');
     const header = buildHeader(message);
-    const rows = buildMenuRows(categories, byCategory);
+    const pollOptions = [
+        ...categories.map((cat, i) => ({ displayText: `${i + 1}. ${cat} (${byCategory.get(cat).length})`, id: `menu ${cat}` })),
+        { displayText: "0. all commands", id: "menu all" }
+    ];
 
-    try {
-        return await message.client.sendMessage(message.jid, {
-            text: `${header}\n\n_Tap the button below to choose a menu._`,
-            footer: "Made with 🤍",
-            title: botName || "Pivi",
-            buttonText: "📋 Show Menu",
-            sections: [{ title: "Select a Menu", rows }]
-        }, { quoted: message.data });
-    } catch (_) {
-        const pollOptions = [
-            ...categories.map((cat, i) => ({ displayText: `${i + 1}. ${cat} (${byCategory.get(cat).length})`, id: `menu ${cat}` })),
-            { displayText: "0. all commands", id: "menu all" }
-        ];
-        return await message.send(`${header}\n\n*Select a menu:*`, {
-            values: pollOptions,
+    const chunks = [];
+    for (let i = 0; i < pollOptions.length; i += 12) {
+        chunks.push(pollOptions.slice(i, i + 12));
+    }
+    if (chunks.length > 1 && chunks[chunks.length - 1].length < 2) {
+        chunks[chunks.length - 1].unshift(chunks[chunks.length - 2].pop());
+    }
+
+    let lastSent;
+    for (let i = 0; i < chunks.length; i++) {
+        const title = i === 0 ? `${header}\n\n*Select a menu:*` : `*Select a menu (cont.):*`;
+        lastSent = await message.send(title, {
+            values: chunks[i],
             withPrefix: true,
             participates: [message.sender]
         }, "poll");
     }
-});
-
-System({
-    on: "all",
-    fromMe: isPrivate,
-    dontAddCommandList: true
-}, async (message) => {
-    const selectedRowId = message.data?.message?.listResponseMessage?.singleSelectReply?.selectedRowId;
-    if (!selectedRowId || !selectedRowId.startsWith("menu:")) return;
-
-    const selected = selectedRowId.slice(5);
-    const { categories, byCategory } = getCategorizedCommands();
-
-    if (selected === "all") {
-        return await message.reply(formatFullMenu(message, categories, byCategory));
-    }
-
-    const cmds = byCategory.get(selected);
-    if (!cmds?.length) {
-        return await message.reply(`_No commands found in "${selected}"._`);
-    }
-    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
+    return lastSent;
 });
 
 System({
