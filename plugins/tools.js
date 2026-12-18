@@ -685,3 +685,47 @@ System({
   if (!Number.isFinite(shift) || !text) return message.reply("_Usage: .caesar 3 Hello World_");
   return message.reply(caesarShift(text, shift));
 });
+
+const FLIP_MAP = {
+  a:"ɐ",b:"q",c:"ɔ",d:"p",e:"ǝ",f:"ɟ",g:"ƃ",h:"ɥ",i:"ᴉ",j:"ɾ",k:"ʞ",l:"l",m:"ɯ",
+  n:"u",o:"o",p:"d",q:"b",r:"ɹ",s:"s",t:"ʇ",u:"n",v:"ʌ",w:"ʍ",x:"x",y:"ʎ",z:"z",
+  A:"∀",B:"𐐒",C:"Ɔ",D:"ᗡ",E:"Ǝ",F:"Ⅎ",G:"פ",H:"H",I:"I",J:"ſ",K:"ʞ",L:"˥",M:"W",
+  N:"N",O:"O",P:"Ԁ",Q:"Q",R:"ᴚ",S:"S",T:"┴",U:"∩",V:"Λ",W:"M",X:"X",Y:"⅄",Z:"Z",
+  "1":"Ɩ","2":"ᄅ","3":"Ɛ","4":"ㄣ","5":"ϛ","6":"9","7":"ㄥ","8":"8","9":"6","0":"0",
+  ".":"˙",",":"'","?":"¿","!":"¡","(":")",")":"(","[":"]","]":"[","{":"}","}":"{"
+};
+
+System({
+  pattern: "flip",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Flip text upside down",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Usage: .flip Hello Pivi_");
+  return message.reply([...text].reverse().map((c) => FLIP_MAP[c] || c).join(""));
+});
+
+System({
+  pattern: "slug",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Convert text to a URL-friendly slug",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Usage: .slug Hello World 2026!_");
+  const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return message.reply(`\`${slug}\``);
+});
+
+System({
+  pattern: "lorem",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Generate Lorem Ipsum placeholder text (.lorem [words])",
+}, async (message, match) => {
+  const count = Math.min(200, Math.max(5, parseInt(match, 10) || 30));
+  const words = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat".split(" ");
+  const out = Array.from({ length: count }, (_, i) => words[i % words.length]).join(" ");
+  return message.reply(out.charAt(0).toUpperCase() + out.slice(1) + ".");
+});

@@ -24,6 +24,15 @@ function normalizeCategory(type) {
     return t === "tool" ? "tools" : t;
 }
 
+const READ_MORE = String.fromCharCode(8206).repeat(4001);
+
+function cmdBadges(command) {
+    let badges = "";
+    if (command.onlyGroup) badges += " Ⓖ";
+    if (command.fromMe === true && !isPrivate) badges += " Ⓞ";
+    return badges;
+}
+
 function getCategorizedCommands(filterType = null) {
     const normalizedFilter = filterType ? normalizeCategory(filterType) : null;
     const byCategory = new Map();
@@ -38,7 +47,7 @@ function getCategorizedCommands(filterType = null) {
         if (normalizedFilter && type !== normalizedFilter) continue;
 
         if (!byCategory.has(type)) byCategory.set(type, []);
-        byCategory.get(type).push({ cmd, desc: command.desc || "" });
+        byCategory.get(type).push({ cmd, desc: command.desc || "", badges: cmdBadges(command) });
     }
 
     const categories = [...byCategory.keys()].sort();
@@ -113,16 +122,17 @@ function buildHeader(message) {
 ╰────
 
 ╭─「 *\`I N F O  C M D\`* 」
-│ • *Total:* ${totalCmds} Commands
-│ • *Reply* with a number below to open a menu
+│ • *${totalCmds}* Commands
+│ • *Ⓖ* = Group Only
+│ • *Ⓞ* = Owner Only
 ╰────`;
 }
 
 function formatCategoryBlock(cat, cmds, prefix = "") {
     const icon = getCategoryIcon(cat);
     let block = `╭─「 ${icon} *\`${cat.toUpperCase()}\`* 」\n`;
-    for (const { cmd, desc } of cmds) {
-        block += `│ • *${prefix}${cmd}*${desc ? ` — _${desc}_` : ""}\n`;
+    for (const { cmd, desc, badges = "" } of cmds) {
+        block += `│ • *${prefix}${cmd}*${badges}${desc ? ` — _${desc}_` : ""}\n`;
     }
     block += `╰────`;
     return block;
@@ -148,7 +158,7 @@ function formatFullMenu(message, categories, byCategory) {
 }
 
 System({
-    pattern: 'menu',
+    pattern: '(menu|menulist)',
     fromMe: isPrivate,
     dontAddCommandList: true
 }, async (message, match) => {
@@ -168,13 +178,13 @@ System({
         return await message.send(text);
     }
 
-    let menu = `${buildHeader(message)}\n\n╭─「 *\`M E N U\`* 」\n`;
+    let menu = `${buildHeader(message)}\n${READ_MORE}\n╭─「 *\`M E N U\`* 」\n`;
     categories.forEach((cat, i) => {
         const num = String(i + 1).padStart(2, "0");
         const label = cat.charAt(0).toUpperCase() + cat.slice(1);
         menu += `│ • *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
     });
-    menu += `│ • *00.* 📜 All Commands\n╰────\n_💡 Reply with a number (e.g. 1) to open a menu_`;
+    menu += `│ • *00.* 📜 All Commands (${message.prefix || "."}allmenu)\n╰────\n_💡 Reply with a number (e.g. 1) to open a menu_`;
 
     let url = config.BOT_INFO.split(';')[2] || "";
     const cleanUrl = url.replace(/&gif/g, '');
@@ -189,6 +199,15 @@ System({
     }
     saveMenuSession(sent, categories);
     return sent;
+});
+
+System({
+    pattern: 'allmenu',
+    fromMe: isPrivate,
+    dontAddCommandList: true
+}, async (message) => {
+    const { categories, byCategory } = getCategorizedCommands();
+    return await message.reply(formatFullMenu(message, categories, byCategory));
 });
 
 System({

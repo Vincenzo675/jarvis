@@ -176,19 +176,25 @@ System({
 });
 
 System({
-  pattern: "roll",
+  pattern: "spin",
   fromMe: isPrivate,
   type: "game",
-  desc: "Roll tabletop dice (.roll 2d20 or .roll 3d6)",
+  desc: "Spin the wheel (.spin opt1 | opt2 or in a group to pick a member)",
 }, async (m, match) => {
-  const raw = (match || "1d6").trim().toLowerCase();
-  const parsed = raw.match(/^(\d{1,2})d(\d{1,4})$/);
-  if (!parsed) return m.reply("_Usage: .roll 2d20 or .roll 3d6_");
-  const count = Math.min(20, Math.max(1, Number(parsed[1])));
-  const sides = Math.min(1000, Math.max(2, Number(parsed[2])));
-  const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
-  const total = rolls.reduce((a, b) => a + b, 0);
-  return m.reply(`🎲 *Rolled ${count}d${sides}:*\n[${rolls.join(", ")}]\n*Total:* ${total}`);
+  if (match && match.includes("|")) {
+    const opts = match.split("|").map((s) => s.trim()).filter(Boolean);
+    if (opts.length < 2) return m.reply("_Provide at least 2 options separated by |_");
+    return m.reply(`🎡 *The wheel landed on:* *${opts[Math.floor(Math.random() * opts.length)]}*`);
+  }
+  if (m.isGroup) {
+    const meta = await m.client.groupMetadata(m.chat);
+    const participants = (meta?.participants || []).map((p) => p.id).filter(Boolean);
+    if (participants.length) {
+      const picked = participants[Math.floor(Math.random() * participants.length)];
+      return m.reply(`🍾 *Bottle spun!* It points to @${picked.split("@")[0]}!`, { mentions: [picked] });
+    }
+  }
+  return m.reply("_Usage: .spin Option1 | Option2 | Option3 (or run in a group)_");
 });
 
 System({

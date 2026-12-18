@@ -351,3 +351,31 @@ System({
     return message.reply("_Could not fetch USGS earthquake data._");
   }
 });
+
+System({
+  pattern: "numberfact",
+  fromMe: isPrivate,
+  type: "misc",
+  desc: "Get a trivia fact about a number (.numberfact 42)",
+}, async (message, match) => {
+  const num = (match || "random").trim();
+  try {
+    const { data } = await axios.get(`http://numbersapi.com/${encodeURIComponent(num)}`, { timeout: 6000 });
+    return message.reply(`🔢 *Number Fact:*\n${data}`);
+  } catch (_) {
+    return message.reply("_Could not fetch a number fact._");
+  }
+});
+
+System({
+  pattern: "chuck",
+  fromMe: isPrivate,
+  type: "misc",
+  desc: "Get a random Chuck Norris joke",
+}, async (message) => {
+  try {
+    const { data } = await axios.get("https://api.chucknorris.io/jokes/random", { timeout: 6000 });
+    if (data?.value) return message.reply(`🤠 *Chuck Norris:*\n_${data.value}_`);
+  } catch (_) {}
+  return message.reply("_Could not fetch a joke right now._");
+});
