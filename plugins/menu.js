@@ -163,18 +163,19 @@ function buildCategoryListText(message, categories, byCategory) {
 }
 
 async function sendMenuList(message) {
+    const prefix = message.prefix || ".";
     const { categories, byCategory } = getCategorizedCommands();
     const rows = categories.map((cat, i) => ({
         header: "",
         title: `${String(i + 1).padStart(2, "0")}. ${getCategoryIcon(cat)} ${cat.toUpperCase()} MENU`,
         description: `${byCategory.get(cat).length} commands`,
-        id: `menu:${cat}`
+        id: `${prefix}menu ${cat}`
     }));
     rows.push({
         header: "",
         title: "00. 📜 ALL COMMANDS",
         description: "Show every command in all categories",
-        id: "menu:all"
+        id: `${prefix}allmenu`
     });
 
     try {
@@ -232,6 +233,7 @@ System({
         return await message.send(text);
     }
 
+    const prefix = message.prefix || ".";
     const mediaUrl = config.BOT_INFO.split(';')[2] || null;
     try {
         const msgs = await sendButtonCta(message, [[
@@ -239,8 +241,8 @@ System({
             "Pivi • Select an option below",
             isUrl(mediaUrl?.replace(/&gif/g, '')) ? mediaUrl : null,
             [
-                ["📋 Show Menu", "menu:list"],
-                ["📜 All Commands", "menu:all"]
+                ["📋 Show Menu", `${prefix}menulist`],
+                ["📜 All Commands", `${prefix}allmenu`]
             ],
             [],
             [],
