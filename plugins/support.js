@@ -15,7 +15,7 @@ const { getJson } = require('./client/');
 System({
     pattern: "allplugin",
     fromMe: isPrivate,
-    desc: "To get all plugin of jarvis-md",
+    desc: "To get all plugin of pivi",
     type: "support"
 }, async (message) => {
     return await message.reply('*Find Your Favourite Plugins*\n\n*Browse plugins, copy your favourite, and install it. You can also add your own plugins!*\n\n*Explore and Sign Up:*\n\nhttps://jarvis-md.vercel.app/plugins');

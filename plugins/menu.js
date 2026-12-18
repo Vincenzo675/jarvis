@@ -18,7 +18,13 @@ const { isUrl, clockString } = require('./client/');
 const menuSessions = new Map();
 const MAX_MENU_SESSIONS = 100;
 
+function normalizeCategory(type) {
+    const t = (type || "misc").toLowerCase();
+    return t === "tool" ? "tools" : t;
+}
+
 function getCategorizedCommands(filterType = null) {
+    const normalizedFilter = filterType ? normalizeCategory(filterType) : null;
     const byCategory = new Map();
     for (const command of plugins.commands) {
         if (!command.pattern || command.dontAddCommandList) continue;
@@ -26,8 +32,9 @@ function getCategorizedCommands(filterType = null) {
         const cmd = match && match[2] ? match[2].trim() : "";
         if (!cmd) continue;
 
-        const type = (command.type || "misc").toLowerCase();
-        if (filterType && type !== filterType) continue;
+        const type = normalizeCategory(command.type);
+        if (type === "anime") continue;
+        if (normalizedFilter && type !== normalizedFilter) continue;
 
         if (!byCategory.has(type)) byCategory.set(type, []);
         byCategory.get(type).push({ cmd, desc: command.desc || "" });
