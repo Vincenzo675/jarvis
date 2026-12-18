@@ -23,7 +23,7 @@ async function getElevenLabsVoices() {
   }
 }
 
-const LAURA_FALLBACK_VOICE_ID = "FGY2WhTYpPnrIDTdsKH5";
+const JESSICA_VOICE_ID = "r1KmysJdVYZjJCm4mL3b";
 
 async function elevenlabs(match) {
   try {
@@ -32,26 +32,31 @@ async function elevenlabs(match) {
     const text = match.trim();
     if (!text) return false;
 
-    const voices = await getElevenLabsVoices();
-    const voiceId = voices["laura"] || LAURA_FALLBACK_VOICE_ID;
-
     const response = await axios({
       method: "POST",
-      url: `${BASE}/v1/text-to-speech/${voiceId}/stream`,
+      url: `${BASE}/v1/text-to-speech/${JESSICA_VOICE_ID}/stream`,
+      params: {
+        output_format: "mp3_44100_128",
+      },
       data: {
         text,
         model_id: "eleven_multilingual_v2",
-        voice_settings: { stability: 0.5, similarity_boost: 0.5 },
+        voice_settings: {
+          stability: 0.5,
+          similarity_boost: 0.75,
+          style: 0,
+          use_speaker_boost: true,
+        },
       },
       headers: {
         Accept: "audio/mpeg",
         "xi-api-key": ELEVENLABS,
         "Content-Type": "application/json",
       },
-      responseType: "stream",
+      responseType: "arraybuffer",
     });
 
-    return response.data || false;
+    return response.data ? Buffer.from(response.data) : false;
   } catch (error) {
     return false;
   }

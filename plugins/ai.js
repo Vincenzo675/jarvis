@@ -9,7 +9,7 @@ Pivi - Vince
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
-const { System, isPrivate, chatgpt, gemini } = require("../lib/");
+const { System, isPrivate, chatgpt, gemini, toAudio } = require("../lib/");
 const { elevenlabs } = require("./client/");
 
 System({
@@ -46,7 +46,12 @@ System({
 }, async (message, match) => {
   match = match || message.reply_message?.text;
   if (!match) return await message.send("*_need text_*\n_example: .tts hello_");
-  const stream = await elevenlabs(match);
-  if (!stream) return await message.send(`_*please upgrade your api key*_\n_get key from http://docs.elevenlabs.io/api-reference/quick-start/introduction_\n_example_\n\nsetvar ELEVENLABS: your key\n_or update your config.js manually_`);
-  return await message.send({ stream }, { mimetype: "audio/mpeg" }, "audio");
+  const audioData = await elevenlabs(match);
+  if (!audioData) return await message.send(`_*please upgrade your api key*_\n_get key from http://docs.elevenlabs.io/api-reference/quick-start/introduction_\n_example_\n\nsetvar ELEVENLABS: your key\n_or update your config.js manually_`);
+  try {
+    const pttAudio = await toAudio(audioData, "opus");
+    return await message.reply(pttAudio, { mimetype: "audio/ogg; codecs=opus", ptt: true }, "audio");
+  } catch (_) {
+    return await message.send(audioData, { mimetype: "audio/mpeg", ptt: true }, "audio");
+  }
 });
