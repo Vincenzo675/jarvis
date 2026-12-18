@@ -23,7 +23,7 @@ async function getElevenLabsVoices() {
   }
 }
 
-const JESSICA_VOICE_ID = "r1KmysJdVYZjJCm4mL3b";
+const LAURA_FALLBACK_VOICE_ID = "FGY2WhTYpPnrIDTdsKH5";
 
 async function elevenlabs(match) {
   try {
@@ -32,9 +32,12 @@ async function elevenlabs(match) {
     const text = match.trim();
     if (!text) return false;
 
+    const voices = await getElevenLabsVoices();
+    const voiceId = voices["laura"] || LAURA_FALLBACK_VOICE_ID;
+
     const response = await axios({
       method: "POST",
-      url: `${BASE}/v1/text-to-speech/${JESSICA_VOICE_ID}/stream`,
+      url: `${BASE}/v1/text-to-speech/${voiceId}/stream`,
       params: {
         output_format: "mp3_44100_128",
       },
