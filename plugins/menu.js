@@ -11,6 +11,7 @@ Pivi - Vince
 
 const plugins = require("../lib/system");
 const { System, isPrivate, config } = require("../lib");
+const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require("../lib/bailys");
 const os = require("os");
 const { uptime } = os;
 const { version } = require('../package.json');
@@ -157,27 +158,7 @@ function formatFullMenu(message, categories, byCategory) {
     return full.trim();
 }
 
-System({
-    pattern: '(menu|menulist)',
-    fromMe: isPrivate,
-    dontAddCommandList: true
-}, async (message, match) => {
-    const filterType = match ? normalizeCategory(match.trim()) : null;
-    if (filterType === "all") {
-        const { categories, byCategory } = getCategorizedCommands();
-        return await message.reply(formatFullMenu(message, categories, byCategory));
-    }
-
-    const { categories, byCategory } = getCategorizedCommands(filterType);
-
-    if (filterType) {
-        if (!categories.length) {
-            return await message.reply(`_No category found for "${match.trim()}"._`);
-        }
-        const text = `${buildHeader(message)}\n\n${formatCategoryBlock(categories[0], byCategory.get(categories[0]), message.prefix)}`;
-        return await message.send(text);
-    }
-
+function buildCategoryListText(message, categories, byCategory) {
     let menu = `${buildHeader(message)}\n${READ_MORE}\n╭─「 *\`M E N U\`* 」\n`;
     categories.forEach((cat, i) => {
         const num = String(i + 1).padStart(2, "0");
@@ -185,8 +166,13 @@ System({
         menu += `│ • *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
     });
     menu += `│ • *00.* 📜 All Commands (${message.prefix || "."}allmenu)\n╰────\n_💡 Reply with a number (e.g. 1) to open a menu_`;
+    return menu;
+}
 
-    let url = config.BOT_INFO.split(';')[2] || "";
+async function sendMenuList(message) {
+    const { categories, byCategory } = getCategorizedCommands();
+    const menu = buildCategoryListText(message, categories, byCategory);
+    const url = config.BOT_INFO.split(';')[2] || "";
     const cleanUrl = url.replace(/&gif/g, '');
     const isGif = url.includes('&gif');
 
@@ -199,7 +185,108 @@ System({
     }
     saveMenuSession(sent, categories);
     return sent;
+}
+
+System({
+    pattern: 'menu',
+    fromMe: isPrivate,
+    dontAddCommandList: true
+}, async (message, match) => {
+    const filterType = match ? normalizeCategory(match.trim()) : null;
+    if (filterType === "all") {
+        const { categories, byCategory } = getCategorizedCommands();
+        return await message.reply(formatFullMenu(message, categories, byCategory));
+    }
+    if (filterType === "list") {
+        return await sendMenuList(message);
+    }
+
+    const { categories, byCategory } = getCategorizedCommands(filterType);
+
+    if (filterType) {
+        if (!categories.length) {
+            return await message.reply(`_No category found for "${match.trim()}"._`);
+        }
+        const text = `${buildHeader(message)}\n\n${formatCategoryBlock(categories[0], byCategory.get(categories[0]), message.prefix)}`;
+        return await message.send(text);
+    }
+
+    const url = config.BOT_INFO.split(';')[2] || "";
+    const cleanUrl = url.replace(/&gif/g, '');
+    const isGif = url.includes('&gif');
+
+    try {
+        let img = null;
+        let video = null;
+        if (isUrl(cleanUrl)) {
+            const isVideo = isGif || /\.(mp4|mov|mkv|webm)(\?|$)/i.test(cleanUrl);
+            if (isVideo) {
+                video = await prepareWAMessageMedia({ video: { url: cleanUrl }, gifPlayback: isGif }, { upload: message.client.waUploadToServer });
+            } else {
+                img = await prepareWAMessageMedia({ image: { url: cleanUrl } }, { upload: message.client.waUploadToServer });
+            }
+        }
+
+        const interactiveMessage = {
+            body: { text: buildHeader(message) },
+            footer: { text: "Pivi • Select an option below" },
+            header: {
+                hasMediaAttachment: !!(img?.imageMessage || video?.videoMessage),
+                imageMessage: img?.imageMessage || null,
+                videoMessage: video?.videoMessage || null,
+            },
+            nativeFlowMessage: {
+                buttons: [
+                    {
+                        name: "quick_reply",
+                        buttonParamsJson: JSON.stringify({
+                            display_text: "📋 Show Menu",
+                            id: "menu:list"
+                        })
+                    },
+                    {
+                        name: "quick_reply",
+                        buttonParamsJson: JSON.stringify({
+                            display_text: "📜 All Commands",
+                            id: "menu:all"
+                        })
+                    }
+                ],
+                messageParamsJson: "",
+            },
+        };
+
+        const messageContent = proto.Message.fromObject({
+            viewOnceMessage: {
+                message: {
+                    messageContextInfo: {
+                        deviceListMetadata: {},
+                        deviceListMetadataVersion: 2,
+                    },
+                    interactiveMessage,
+                },
+            },
+        });
+
+        const msgs = await generateWAMessageFromContent(message.jid, messageContent, {
+            quoted: message.data,
+        });
+
+        await message.client.relayMessage(message.jid, msgs.message, {
+            messageId: msgs.key.id,
+        });
+        saveMenuSession(msgs, categories);
+        return msgs;
+    } catch (_) {
+        return await sendMenuList(message);
+    }
 });
+
+System({
+    pattern: 'menulist',
+    fromMe: isPrivate,
+    dontAddCommandList: true
+}, async (message) => sendMenuList(message));
 
 System({
     pattern: 'allmenu',
@@ -208,6 +295,40 @@ System({
 }, async (message) => {
     const { categories, byCategory } = getCategorizedCommands();
     return await message.reply(formatFullMenu(message, categories, byCategory));
+});
+
+System({
+    on: "all",
+    fromMe: isPrivate,
+    dontAddCommandList: true
+}, async (message) => {
+    const msgContent = message.data?.message;
+    let selectedId = msgContent?.listResponseMessage?.singleSelectReply?.selectedRowId
+        || msgContent?.templateButtonReplyMessage?.selectedId
+        || msgContent?.buttonsResponseMessage?.selectedButtonId;
+
+    if (!selectedId && msgContent?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+        try {
+            const parsed = JSON.parse(msgContent.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
+            selectedId = parsed?.id;
+        } catch (_) {
+            return;
+        }
+    }
+
+    if (!selectedId || !selectedId.startsWith("menu:")) return;
+
+    const selected = selectedId.slice(5);
+    if (selected === "list") return await sendMenuList(message);
+
+    const { categories, byCategory } = getCategorizedCommands();
+    if (selected === "all") {
+        return await message.reply(formatFullMenu(message, categories, byCategory));
+    }
+
+    const cmds = byCategory.get(selected);
+    if (!cmds?.length) return await message.reply(`_No commands found in "${selected}"._`);
+    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
 });
 
 System({
