@@ -4,3 +4,4 @@ plugins/eval.js
 database.db
 *.db
 config.env
+rpg.json

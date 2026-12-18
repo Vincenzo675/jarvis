@@ -81,6 +81,41 @@ System({
 }, async (m, match) => minigames.handleRps(m, match));
 
 System({
+  pattern: "wordle",
+  fromMe: isPrivate,
+  type: "game",
+  desc: "Play 5-letter English Wordle",
+}, async (m, match) => minigames.handleWordle(m, match));
+
+System({
+  pattern: "(c4|connect4)",
+  fromMe: isPrivate,
+  type: "game",
+  desc: "Play Connect 4 vs Pivi or @user",
+}, async (m, match) => minigames.handleConnect4(m, match));
+
+System({
+  pattern: "guess",
+  fromMe: isPrivate,
+  type: "game",
+  desc: "Guess the secret number (1-100)",
+}, async (m) => minigames.handleGuess(m));
+
+System({
+  pattern: "slot",
+  fromMe: isPrivate,
+  type: "game",
+  desc: "Spin the emoji slot machine",
+}, async (m) => {
+  const icons = ["🍒", "🍋", "🍇", "🍉", "🔔", "💎", "7️⃣"];
+  const r = [0, 1, 2].map(() => icons[Math.floor(Math.random() * icons.length)]);
+  const win = r[0] === r[1] && r[1] === r[2];
+  const pair = !win && (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]);
+  const msg = win ? "🎉 *JACKPOT!*" : pair ? "✨ *Nice! Two of a kind!*" : "😅 *No luck, try again!*";
+  return m.reply(`🎰 *[ ${r.join(" | ")} ]*\n\n${msg}`);
+});
+
+System({
   on: "text",
   fromMe: false,
   dontAddCommandList: true,

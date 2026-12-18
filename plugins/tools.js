@@ -221,3 +221,124 @@ System({
   type: "misc",
   desc: "Get a random fun fact",
 }, async (message) => message.reply(`💡 *Fun Fact:*\n${FACTS[Math.floor(Math.random() * FACTS.length)]}`));
+
+System({
+  pattern: "qr",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Generate a QR code image (.qr text_or_url)",
+}, async (message, match) => {
+  const data = (match || message.reply_message?.text || "").trim();
+  if (!data) return message.reply("_Usage: .qr https://example.com_");
+  const url = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(data)}`;
+  return message.sendFromUrl(url, { caption: `📱 *QR Code*` });
+});
+
+System({
+  pattern: "hash",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Hash text (.hash md5|sha256|sha512 text)",
+}, async (message, match) => {
+  const raw = (match || "").trim();
+  const [algo, ...rest] = raw.split(/\s+/);
+  const text = rest.join(" ") || message.reply_message?.text || "";
+  const valid = ["md5", "sha1", "sha256", "sha512"];
+  if (!algo || !valid.includes(algo.toLowerCase()) || !text) {
+    return message.reply("_Usage: .hash sha256 hello_");
+  }
+  const digest = crypto.createHash(algo.toLowerCase()).update(text).digest("hex");
+  return message.reply(`🔐 *${algo.toUpperCase()}:*\n\`${digest}\``);
+});
+
+System({
+  pattern: "currency",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Convert currency (.currency 100 USD INR)",
+}, async (message, match) => {
+  const parts = (match || "").trim().split(/\s+/);
+  const amount = Number(parts[0]);
+  const from = (parts[1] || "").toUpperCase();
+  const to = (parts[2] || "").toUpperCase();
+  if (!Number.isFinite(amount) || !from || !to) {
+    return message.reply("_Usage: .currency 100 USD INR_");
+  }
+  try {
+    const { data } = await axios.get(`https://open.er-api.com/v6/latest/${encodeURIComponent(from)}`, { timeout: 8000 });
+    const rate = data?.rates?.[to];
+    if (!rate) return message.reply(`_Currency "${to}" not supported._`);
+    return message.reply(`💱 *${amount} ${from}* = *${(amount * rate).toFixed(2)} ${to}*\n_Rate: 1 ${from} = ${rate} ${to}_`);
+  } catch (_) {
+    return message.reply("_Failed to fetch exchange rates._");
+  }
+});
+
+System({
+  pattern: "timestamp",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Convert Unix timestamp or get current timestamp",
+}, async (message, match) => {
+  const arg = (match || "").trim();
+  if (!arg || arg.toLowerCase() === "now") {
+    const now = Math.floor(Date.now() / 1000);
+    return message.reply(`⏱️ *Current Unix:* \`${now}\`\n*UTC:* ${new Date().toUTCString()}`);
+  }
+  const num = Number(arg);
+  if (!Number.isFinite(num)) return message.reply("_Usage: .timestamp now or .timestamp 1700000000_");
+  const ms = num < 1e12 ? num * 1000 : num;
+  return message.reply(`⏱️ *Unix:* \`${arg}\`\n*UTC:* ${new Date(ms).toUTCString()}`);
+});
+
+System({
+  pattern: "short",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Shorten a URL (.short https://example.com)",
+}, async (message, match) => {
+  const url = (match || message.reply_message?.text || "").trim();
+  if (!/^https?:\/\//i.test(url)) return message.reply("_Provide a valid URL starting with http:// or https://_");
+  try {
+    const { data } = await axios.get(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(url)}`, { timeout: 8000 });
+    return message.reply(`🔗 *Short URL:*\n${data}`);
+  } catch (_) {
+    return message.reply("_Failed to shorten URL._");
+  }
+});
+
+System({
+  pattern: "reverse",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Reverse text",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Provide or reply to text._");
+  return message.reply([...text].reverse().join(""));
+});
+
+System({
+  pattern: "mock",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Convert text to MoCkInG case",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Provide or reply to text._");
+  return message.reply([...text].map((c, i) => (i % 2 ? c.toLowerCase() : c.toUpperCase())).join(""));
+});
+
+System({
+  pattern: "wordcount",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Count words, characters, and lines",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Provide or reply to text._");
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const chars = text.length;
+  const lines = text.split(/\r?\n/).length;
+  return message.reply(`📊 *Text Stats:*\n• *Words:* ${words}\n• *Characters:* ${chars}\n• *Lines:* ${lines}`);
+});
