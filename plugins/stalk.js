@@ -1,10 +1,10 @@
 /*------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
-Copyright (C) 2023 Loki - Xer.
+Copyright (C) 2023 Vince.
 Licensed under the  GPL-3.0 License;
 you may not use this file except in compliance with the License.
-Jarvis - Loki-Xer 
+Pivi - Vince 
 
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
@@ -94,5 +94,5 @@ System({
     Chat: p.googleChat?.customerID, Plus: p.googlePlus?.enterpriseUser,
     Maps: p.mapsData?.profilePage, IP: p.ipAddress, Cal: p.calendar
   }).filter(([_, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
-  return await m.send({ url: p.photoProfile || 'https://cdn.pixabay.com/photo/2018/11/13/21/43/avatar-3814049_640.png' }, { caption: cap, quoted: m, footer: '*JARVIS-MD*' }, "image");
+  return await m.send({ url: p.photoProfile || 'https://cdn.pixabay.com/photo/2018/11/13/21/43/avatar-3814049_640.png' }, { caption: cap, quoted: m, footer: '*PIVI*' }, "image");
 });

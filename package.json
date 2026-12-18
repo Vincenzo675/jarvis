@@ -1,6 +1,6 @@
 {
     "$schema": "https://json.schemastore.org/package.json",
-    "name": "jarvis",
+    "name": "pivi",
     "version": "5.0.7",
     "versionName": "Spearow",
     "description": "A simple WhatsApp Bot Based On WhiskeySockets/Baileys",
@@ -8,23 +8,23 @@
     "type": "commonjs",
     "private": true,
     "scripts": {
-        "start": "pm2 start . --attach --name jarvis",
-        "stop": "pm2 stop jarvis",
+        "start": "pm2 start . --attach --name pivi",
+        "stop": "pm2 stop pivi",
         "dev": "node index.js",
-        "restart": "pm2 restart jarvis",
-        "logs": "pm2 logs jarvis",
+        "restart": "pm2 restart pivi",
+        "logs": "pm2 logs pivi",
         "status": "pm2 status"
     },
     "engines": {
         "node": ">=20.0.0 <27.0.0"
     },
-    "author": "Loki-Xer",
+    "author": "Vince",
     "license": "MIT",
     "keywords": [
         "whatsapp",
         "bot",
         "baileys",
-        "jarvis"
+        "pivi"
     ],
     "devDependencies": {
         "esbuild": "^0.28.1"

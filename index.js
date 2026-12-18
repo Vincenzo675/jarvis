@@ -1,4 +1,4 @@
-async function startJarvis() {
+async function startPivi() {
   const { setup } = require("./lib/nativefix.js");
   await setup();
   global.Baileys = await import("@whiskeysockets/baileys");
@@ -58,7 +58,7 @@ async function startJarvis() {
   Jarvis({ isStarted: true });
 }
 
-startJarvis().catch((error) => {
-  console.error("[Jarvis startup error]", error?.stack || error);
+startPivi().catch((error) => {
+  console.error("[Pivi startup error]", error?.stack || error);
   process.exit(1);
 });

@@ -1,10 +1,10 @@
 /*------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
-Copyright (C) 2023 Loki - Xer.
+Copyright (C) 2023 Vince.
 Licensed under the  GPL-3.0 License;
 you may not use this file except in compliance with the License.
-Jarvis - Loki-Xer 
+Pivi - Vince 
 
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
@@ -126,7 +126,7 @@ System({
     for (let i = 0; i < chunks.length; i++) {
         await message.reply({
                 name: chunks.length > 1 ? `${result.title} ${i + 1}` : result.title,
-                publisher: author || "Jarvis",
+                publisher: author || "Pivi",
                 description: packname || result.title,
                 stickers: chunks[i]
             }, 'stickerPack');

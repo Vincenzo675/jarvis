@@ -1,4 +1,4 @@
-# JARVIS BOT
+# PIVI
 
 *A feature-rich WhatsApp bot designed to simplify your daily tasks with automation, a wide collection of plugins, media tools, chat management, and more. Customize your experience, explore useful commands, and make WhatsApp work the way you want.*
 
@@ -7,7 +7,7 @@
 
 **1. Get your session!**
 <br><br>
-*Connect your account on our website to unlock the full power of Jarvis with total privacy.*
+*Connect your account on our website to unlock the full power of Pivi with total privacy.*
 
 <a href="https://jarvis-md.vercel.app/"><img src="https://lokixer.koyeb.app/login.svg" alt="Login with github" width="165"></a>
 
@@ -15,7 +15,7 @@
 
 **2. Let's Deploy :)**
 <br><br>
-*Use our official one-click deployment template to set up and host your Jarvis instance effortlessly.*
+*Use our official one-click deployment template to set up and host your Pivi instance effortlessly.*
 
 <br>
 

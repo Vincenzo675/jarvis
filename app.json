@@ -1,7 +1,7 @@
 {
-    "name": "jarvis",
+    "name": "pivi",
     "version":"2.5.0",
-    "description": "Jarvis Multi Device whatsapp bot",
+    "description": "Pivi Multi Device whatsapp bot",
     "logo": "https://graph.org/file/58ea74675af7836579a3a.jpg",
     "keywords": ["nodejs"],
     "repository": "https://github.com/Vincenzo675/jarvis",

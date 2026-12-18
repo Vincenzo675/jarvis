@@ -1,10 +1,10 @@
 /*------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
-Copyright (C) 2023 Loki - Xer.
+Copyright (C) 2023 Vince.
 Licensed under the  GPL-3.0 License;
 you may not use this file except in compliance with the License.
-Jarvis - Loki-Xer 
+Pivi - Vince 
 
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
@@ -64,7 +64,7 @@ System({
     type: "server",
     desc: "shutdown bot",
 }, async (message) => {
-    await message.reply(`_Jarvis is shutting down..._`);
+    await message.reply(`_Pivi is shutting down..._`);
     return await bot.stop();
 });
 
@@ -309,7 +309,7 @@ System({
     try {
         const server = message.client.server;
         const branch = Config.BRANCH || "main";
-        const doUpdate = ["bot", "now", "jarvis"].includes((match || "").toLowerCase().trim());
+        const doUpdate = ["bot", "now", "pivi"].includes((match || "").toLowerCase().trim());
         const cmd = message.prefix ? `${message.prefix} update now` : "update now";
 
         if (!(await git.checkIsRepo())) {
@@ -327,12 +327,12 @@ System({
         const commits = hasHead ? await git.log([`HEAD..origin/${branch}`]) : { total: 0, all: [] };
 
         if (hasHead && commits.total === 0) {
-            return await message.reply(`_Jarvis is on the latest version: v${version}_`);
+            return await message.reply(`_Pivi is on the latest version: v${version}_`);
         }
 
         if (!doUpdate) {
             if (!hasHead) return await message.send(`_Bot is not synced with the repo._\n\n _type *${cmd}*_`);
-            let list = "*Updates available for Jarvis-md* \n\n";
+            let list = "*Updates available for Pivi* \n\n";
             commits.all.forEach((c, i) => (list += `${i + 1} ●  ${c.message}\n`));
             return await message.send(`${list}\n\n _type *${cmd}*_`);
         }
@@ -418,5 +418,5 @@ System({
     desc: "Toggle bot settings with a poll",
 }, async (message) => {
     const values = getSettingsValues(Config);
-    return await message.send(`*Jarvis Settings 🫟*\n\n_v${version}_\n\nTap an option to toggle it on/off`, { values, onlyOnce: true, withPrefix: true, participates: [message.sender], quoted: message }, "poll");
+    return await message.send(`*Pivi Settings 🫟*\n\n_v${version}_\n\nTap an option to toggle it on/off`, { values, onlyOnce: true, withPrefix: true, participates: [message.sender], quoted: message }, "poll");
 });
