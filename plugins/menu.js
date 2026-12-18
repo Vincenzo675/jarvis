@@ -10,8 +10,7 @@ Pivi - Vince
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
 const plugins = require("../lib/system");
-const { System, isPrivate, config } = require("../lib");
-const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require("../lib/bailys");
+const { System, isPrivate, config, sendButtonCta } = require("../lib");
 const os = require("os");
 const { uptime } = os;
 const { version } = require('../package.json');
@@ -179,43 +178,16 @@ async function sendMenuList(message) {
     });
 
     try {
-        const interactiveMessage = {
-            body: { text: "╭─「 *`M E N U  L I S T`* 」\n│ • Tap below and select a category\n╰────" },
-            footer: { text: "Pivi • Select 1 menu" },
-            header: { hasMediaAttachment: false },
-            nativeFlowMessage: {
-                buttons: [
-                    {
-                        name: "single_select",
-                        buttonParamsJson: JSON.stringify({
-                            title: "📋 Select Category",
-                            sections: [{ title: "Menu Categories", rows }]
-                        })
-                    }
-                ],
-                messageParamsJson: "",
-            },
-        };
-
-        const messageContent = proto.Message.fromObject({
-            viewOnceMessage: {
-                message: {
-                    messageContextInfo: {
-                        deviceListMetadata: {},
-                        deviceListMetadataVersion: 2,
-                    },
-                    interactiveMessage,
-                },
-            },
-        });
-
-        const msgs = await generateWAMessageFromContent(message.jid, messageContent, {
-            quoted: message.data,
-        });
-
-        await message.client.relayMessage(message.jid, msgs.message, {
-            messageId: msgs.key.id,
-        });
+        const msgs = await sendButtonCta(message, [[
+            "╭─「 *`M E N U  L I S T`* 」\n│ • Tap below and select a category\n╰────",
+            "Pivi • Select 1 menu",
+            null,
+            [],
+            [],
+            [],
+            [["📋 Select Category", [{ title: "Menu Categories", rows }]]],
+            message.data
+        ]]);
         saveMenuSession(msgs, categories);
         return msgs;
     } catch (_) {
@@ -260,70 +232,21 @@ System({
         return await message.send(text);
     }
 
-    const url = config.BOT_INFO.split(';')[2] || "";
-    const cleanUrl = url.replace(/&gif/g, '');
-    const isGif = url.includes('&gif');
-
+    const mediaUrl = config.BOT_INFO.split(';')[2] || null;
     try {
-        let img = null;
-        let video = null;
-        if (isUrl(cleanUrl)) {
-            const isVideo = isGif || /\.(mp4|mov|mkv|webm)(\?|$)/i.test(cleanUrl);
-            if (isVideo) {
-                video = await prepareWAMessageMedia({ video: { url: cleanUrl }, gifPlayback: isGif }, { upload: message.client.waUploadToServer });
-            } else {
-                img = await prepareWAMessageMedia({ image: { url: cleanUrl } }, { upload: message.client.waUploadToServer });
-            }
-        }
-
-        const interactiveMessage = {
-            body: { text: buildHeader(message) },
-            footer: { text: "Pivi • Select an option below" },
-            header: {
-                hasMediaAttachment: !!(img?.imageMessage || video?.videoMessage),
-                imageMessage: img?.imageMessage || null,
-                videoMessage: video?.videoMessage || null,
-            },
-            nativeFlowMessage: {
-                buttons: [
-                    {
-                        name: "quick_reply",
-                        buttonParamsJson: JSON.stringify({
-                            display_text: "📋 Show Menu",
-                            id: "menu:list"
-                        })
-                    },
-                    {
-                        name: "quick_reply",
-                        buttonParamsJson: JSON.stringify({
-                            display_text: "📜 All Commands",
-                            id: "menu:all"
-                        })
-                    }
-                ],
-                messageParamsJson: "",
-            },
-        };
-
-        const messageContent = proto.Message.fromObject({
-            viewOnceMessage: {
-                message: {
-                    messageContextInfo: {
-                        deviceListMetadata: {},
-                        deviceListMetadataVersion: 2,
-                    },
-                    interactiveMessage,
-                },
-            },
-        });
-
-        const msgs = await generateWAMessageFromContent(message.jid, messageContent, {
-            quoted: message.data,
-        });
-
-        await message.client.relayMessage(message.jid, msgs.message, {
-            messageId: msgs.key.id,
-        });
+        const msgs = await sendButtonCta(message, [[
+            buildHeader(message),
+            "Pivi • Select an option below",
+            isUrl(mediaUrl?.replace(/&gif/g, '')) ? mediaUrl : null,
+            [
+                ["📋 Show Menu", "menu:list"],
+                ["📜 All Commands", "menu:all"]
+            ],
+            [],
+            [],
+            [],
+            message.data
+        ]]);
         saveMenuSession(msgs, categories);
         return msgs;
     } catch (_) {
