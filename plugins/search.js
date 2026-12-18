@@ -19,8 +19,8 @@ System({
   desc: 'Search google images',
   type: 'search',
 }, async (message, match) => {
-  let [query, count] = match.split(',').map(item => item.trim());
-  let imageCount = count ? parseInt(count) : 5;
+  let [query, count] = (match || "").split(',').map(item => item.trim());
+  let imageCount = count ? parseInt(count, 10) || 5 : 5;
   if (!query) return await message.reply("*Need a Query*\n_Example: .img ironman, 5_");
   let msg = await message.send(`Downloading ${imageCount} images of *${query}*`);
   let urls = await bing(query, { limit: imageCount });

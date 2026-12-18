@@ -30,7 +30,7 @@ System({
    type: "server",
 }, async (m) => {
     const { loginData } = await getData(m.user.number);
-    const runtime = await Runtime(loginData.message);
+    const runtime = await Runtime(loginData?.message || new Date().toISOString());
     if(m.fromMe) return await m.edit(runtime);
     return await m.reply(runtime);
 });

@@ -88,9 +88,11 @@ System({
        const pluginName = await removeData(match, "plugin");
      if (!fs.existsSync(pluginPath) && !pluginName) {
        return await message.send("_*Plugin not found*_");
-     } else {      
-       delete require.cache[require.resolve(pluginPath)];
-       fs.unlinkSync(pluginPath);
+     } else {
+       if (fs.existsSync(pluginPath)) {
+         try { delete require.cache[require.resolve(pluginPath)]; } catch (_) {}
+         fs.unlinkSync(pluginPath);
+       }
        await message.send(`_*Plugin ${match} deleted successfully bot is restarting*_`);
        await bot.restart();
        return message;

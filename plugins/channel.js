@@ -12,7 +12,7 @@ Pivi - Vince
 
 
 const { System } = require("../lib/");
-const { extractUrlsFromText } = require("./client/");
+const { extractUrlsFromText, formatKolkataDate } = require("./client/");
 
 System({
     pattern: 'cinfo',
@@ -33,7 +33,7 @@ System({
     const subs = response.subscribers ?? meta.subscribers_count;
     const created = response.creation_time || meta.creation_time;
     const pic = (meta.picture || meta.preview || response.picture || response.preview)?.direct_path;
-    const caption = "id: " + response.id + "\nname: " + name + "\nsubscribers: " + subs + "\nverified: " + (meta.verification || response.verification) + "\nstate: " + (response.state?.type || response.state) + "\ncreation: " + (created ? require('moment-timezone')(created * 1000).tz('Asia/Kolkata').format('DD/MM/YYYY HH:mm:ss') : 'unknown') + "\nlink: https://whatsapp.com/channel/" + (meta.invite || response.invite || invite) + "\ndesc: " + desc;
+    const caption = "id: " + response.id + "\nname: " + name + "\nsubscribers: " + subs + "\nverified: " + (meta.verification || response.verification) + "\nstate: " + (response.state?.type || response.state) + "\ncreation: " + formatKolkataDate(created) + "\nlink: https://whatsapp.com/channel/" + (meta.invite || response.invite || invite) + "\ndesc: " + desc;
     if (!pic) return await message.reply(caption);
     return await message.send("https://pps.whatsapp.net" + pic, { caption }, "image");
 });

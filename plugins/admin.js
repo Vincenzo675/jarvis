@@ -11,7 +11,7 @@ Pivi - Vince
 
 
 const { System } = require("../lib/");
-const { isBotAdmins, getAllGroups, isUrl, sleep, extractUrlsFromText } = require("./client/");
+const { isBotAdmins, getAllGroups, isUrl, sleep, extractUrlsFromText, formatKolkataDate } = require("./client/");
 
 System({
     pattern: 'invite',
@@ -115,7 +115,7 @@ System({
     const response = await message.groupInviteInfo(invite);
     if (!response) return await message.reply('*Invalid invite link*');
     const profile = await message.getPP(response.id);
-    return await message.send(profile, { caption: "id: " + response.id + "\nsubject: " + response.subject + "\nowner: " + `${response.owner ? response.owner.split('@')[0] : 'unknown'}` + "\nsize: " + response.size + "\nrestrict: " + response.restrict + "\nannounce: " + response.announce + "\ncreation: " + require('moment-timezone')(response.creation * 1000).tz('Asia/Kolkata').format('DD/MM/YYYY HH:mm:ss') + "\ndesc: " + response.desc }, "image");
+    return await message.send(profile, { caption: "id: " + response.id + "\nsubject: " + response.subject + "\nowner: " + `${response.owner ? response.owner.split('@')[0] : 'unknown'}` + "\nsize: " + response.size + "\nrestrict: " + response.restrict + "\nannounce: " + response.announce + "\ncreation: " + formatKolkataDate(response.creation) + "\ndesc: " + response.desc }, "image");
 })
 
 System({

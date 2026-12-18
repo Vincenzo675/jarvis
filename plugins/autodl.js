@@ -11,7 +11,7 @@ Pivi - Vince
 
 
 const { System, isPrivate, spotifyMetaData, YtInfo, instaDL, config, pinDl, tiktokDl } = require("../lib/");
-const { extractUrlsFromText, getJson, IronMan, platforms, isNeedResolve, resolveInstagramShare } = require("./client/");
+const { extractUrlsFromText, getJson, IronMan, platforms, isNeedResolve, resolveInstagramShare, sendTikTokResult } = require("./client/");
 
 System({
   on: "text",
@@ -36,8 +36,9 @@ System({
     } else if (platform.name === "Spotify") {
       if (url.includes("/playlist/") || url.includes('/album/')) return false;
       const meta = await spotifyMetaData(url);
-      const txt = `*_${meta.title}_*\n*_${meta.description}_*\n\n\n\`\`\`1.⬢\`\`\` *audio*\n\`\`\`2.⬢\`\`\` *video*\n\n_*Send a number as a reply to download*_`;
-      return await message.reply({ url: meta.thumbnail }, "image", { caption: txt });
+      if (!meta?.title) return false;
+      const txt = `*_${meta.title}_*\n*_${meta.description || ""}_*\n\n\n\`\`\`1.⬢\`\`\` *audio*\n\`\`\`2.⬢\`\`\` *video*\n\n_*Send a number as a reply to download*_`;
+      return await message.reply({ url: meta.thumbnail }, { caption: txt }, "image");
     } else if (platform.name === "YouTube") {
       const yt = await YtInfo(url);
       const txt = `*_${yt.title}_*\n\n\n\`\`\`1.⬢\`\`\` *audio*\n\`\`\`2.⬢\`\`\` *video*\n\n_*Send a number as a reply to download*_`;
@@ -72,27 +73,7 @@ System({
       return true;
     } else if (platform.name === "TikTok") {
       const data = await tiktokDl(url);
-      var vidd = data.data.find(item => item.type === 'nowatermark_hd');
-      var ved = data.data.find(item => item.type === 'nowatermark');
-      var pic = data.data.filter(item => item.type === 'photo');
-      if (vidd || ved) {
-        if (!message.isGroup) {
-          if (vidd) {
-            return await message.reply({ url: vidd.url }, { caption: "*_Downloaded_*", quoted: message.data }, "video");
-          } else {
-            return message.reply("*Video not available*");
-          }
-        } else {
-          return await message.send("Choose quality", { values: [{ displayText: "HD", id: `sendurl ${vidd?.url}` }, { displayText: "SD", id: `sendurl ${ved?.url}` }].filter(Boolean), onlyOnce: 1, withPrefix: true, participates: [message.sender] }, "poll");
-        }
-      } else if (pic.length > 0) {
-        for (var photo of pic) {
-          return await message.reply({ url: photo.url }, { caption: "*_Downloaded!_*", quoted: message.data }, "image");
-          await new Promise(resolve => setTimeout(resolve, 1000));
-        }
-      } else {
-        return message;
-      }
+      return await sendTikTokResult(message, data, { isAutodl: true });
     }
   } catch (error) {
     console.log(error);

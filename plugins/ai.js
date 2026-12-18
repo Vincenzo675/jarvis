@@ -18,11 +18,17 @@ System({
     desc: "ai chatgpt",
     type: "ai",
 }, async (m, match) => {
-   match = match || m.reply_message?.text;
-   if (match && m.quoted && match !== m.reply_message?.text) match += "\n" + m.reply_message.text;
+   match = (match || "").trim();
+   const qText = (m.reply_message?.text || "").trim();
+   if (match && qText) match = `${match}\n${qText}`;
+   else if (!match) match = qText;
    if (!match) return m.reply("_*need query !!*_\n_*eg: .chatgpt create a simple html page*_");
-   const res = await chatgpt(match);
-   return await m.send(res.response);
+   try {
+     const res = await chatgpt(match);
+     return await m.send(res?.response || res || "_No response from AI._");
+   } catch (e) {
+     return await m.reply("_ChatGPT request failed. Please try again later._");
+   }
 });
 
 System({
@@ -31,11 +37,21 @@ System({
    desc: 'Chat with gemini ai',
    type: 'ai',
 }, async (message, match) => {
-  match = match || message.reply_message.text;
-  if (!(match || message.quoted) || (message.quoted && !message.reply_message.image)) return message.reply("_*Need Prompt !!*_\n_*eg: .gemini who is iron man?*_\n _For image you have to Reply to an image and also give a prompt_");
-  const path = message.quoted && message.reply_message?.image ? await message.reply_message.downloadAndSaveMedia() : null;
-  const res = await gemini(match, path);
-  return await message.send(res);
+  const hasImage = Boolean(message.quoted && message.reply_message?.image);
+  const promptText = (match || "").trim();
+  const quotedText = (!hasImage && message.reply_message?.text) ? message.reply_message.text.trim() : "";
+  let query = promptText;
+  if (query && quotedText) query = `${query}\n${quotedText}`;
+  else if (!query) query = quotedText || (hasImage ? "Describe this image" : "");
+
+  if (!query) return message.reply("_*Need Prompt !!*_\n_*eg: .gemini who is iron man?*_\n_For image, reply to an image with a prompt._");
+  try {
+    const mediaPath = hasImage ? await message.reply_message.downloadAndSaveMedia() : null;
+    const res = await gemini(query, mediaPath);
+    return await message.send(res || "_No response from Gemini._");
+  } catch (e) {
+    return await message.reply("_Gemini request failed. Please try again later._");
+  }
 });
 
 System({

@@ -42,6 +42,8 @@
         "jarvis-md": "^1.0.7",
         "libphonenumber-js": "^1.12.6",
         "link-preview-js": "^3.0.4",
+        "mime-types": "^2.1.35",
+        "moment-timezone": "^0.5.45",
         "mongodb": "^7.10.0",
         "node-cron": "^3.0.3",
         "node-datachannel": "^0.33.7",

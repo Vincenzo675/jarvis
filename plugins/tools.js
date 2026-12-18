@@ -142,7 +142,11 @@ System({
   if (mode.toLowerCase() === "encode") {
     return message.reply([...text].map((c) => c.charCodeAt(0).toString(2).padStart(8, "0")).join(" "));
   }
-  const decoded = text.split(/\s+/).map((b) => String.fromCharCode(parseInt(b, 2))).join("");
+  const bits = text.split(/\s+/).filter(Boolean);
+  if (!bits.length || !bits.every((b) => /^[01]+$/.test(b))) {
+    return message.reply("_Provide valid binary bits (0s and 1s), e.g. `.binary decode 01001000 01101001`_");
+  }
+  const decoded = bits.map((b) => String.fromCharCode(parseInt(b, 2))).join("");
   return message.reply(decoded);
 });
 
@@ -179,13 +183,13 @@ System({
 });
 
 System({
-  pattern: "whois",
+  pattern: "(domainwhois|rdap|dwhois)",
   fromMe: isPrivate,
   type: "tools",
-  desc: "Look up domain registration info (.whois example.com)",
+  desc: "Look up domain registration info (.domainwhois example.com)",
 }, async (message, match) => {
   const domain = (match || "").trim().replace(/^https?:\/\//i, "").split("/")[0];
-  if (!domain || !domain.includes(".")) return message.reply("_Usage: .whois example.com_");
+  if (!domain || !domain.includes(".")) return message.reply("_Usage: .domainwhois example.com_");
   try {
     const { data } = await axios.get(`https://rdap.org/domain/${encodeURIComponent(domain)}`, { timeout: 8000 });
     const events = Object.fromEntries((data.events || []).map((e) => [e.eventAction, e.eventDate]));
@@ -232,7 +236,11 @@ System({
   const data = (match || message.reply_message?.text || "").trim();
   if (!data) return message.reply("_Usage: .qr https://example.com_");
   const url = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(data)}`;
-  return message.sendFromUrl(url, { caption: `📱 *QR Code*` });
+  try {
+    return await message.sendFromUrl(url, { caption: `📱 *QR Code*` });
+  } catch (_) {
+    return await message.reply("_Failed to generate QR code right now._");
+  }
 });
 
 System({

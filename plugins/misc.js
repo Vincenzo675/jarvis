@@ -39,10 +39,10 @@ System({
   desc: 'Takes a screenshot of a website',
   type: 'misc',
 }, async (message, match) => {
-  let url = (await extractUrlsFromText(match || message.reply_message.text))[0];
+  let url = (await extractUrlsFromText(match || message.reply_message?.text || ""))[0];
   if (!url) return await message.reply(`*Please provide a URL*`);
   if (!isUrl(url)) return await message.reply(`*Please provide a valid URL*`);
-  return await message.sendFromUrl(api + "tools/ssweb?q=" + url, { caption: `*Screenshot of ${url}*` });
+  return await message.sendFromUrl(api + "tools/ssweb?q=" + encodeURIComponent(url), { caption: `*Screenshot of ${url}*` });
 });
 
   System({
@@ -109,16 +109,23 @@ System({
       desc: 'It converts text to sound.',
       type: 'converter'
   }, async (message, match) => {
-      if (!(match || message.reply_message.text)) return await message.reply('_Need Text!_\n_Example: textos Hello_\n_textos Hello {en}_');
-      let LANG = config.LANG.toLowerCase();
-      const lang = match.match("\\{([a-z]+)\\}");
+      let input = (match || "").trim();
+      const quotedText = (message.reply_message?.text || "").trim();
+      if (!input && !quotedText) return await message.reply('_Need Text!_\n_Example: .textos Hello_\n_.textos Hello {en}_');
+      let LANG = (config.LANG || "en").toLowerCase();
+      const lang = input.match(/\{([a-z-]+)\}/i);
       if (lang) {
-        match = match.replace(lang[0], '');
-        LANG = lang[1];
-        if (message.reply_message.text) match = message.reply_message.text;
+        input = input.replace(lang[0], '').trim();
+        LANG = lang[1].toLowerCase();
       }
-      const response = await gtts(match, LANG);
-      const audio = await toAudio(response, 'opus');
-      return await message.reply(audio, { mimetype: 'audio/ogg; codecs=opus', ptt: true }, "audio");
+      const textToSpeak = input || quotedText;
+      if (!textToSpeak) return await message.reply('_Need Text!_\n_Example: .textos Hello_');
+      try {
+        const response = await gtts(textToSpeak, LANG);
+        const audio = await toAudio(response, 'opus');
+        return await message.reply(audio, { mimetype: 'audio/ogg; codecs=opus', ptt: true }, "audio");
+      } catch (_) {
+        return await message.reply('_Failed to generate speech. Check the language code or try again._');
+      }
   });
   

@@ -126,7 +126,8 @@ System({
 
   const [topRaw = "", bottomRaw = ""] = raw.split("|");
   const imgBuf = await message.reply_message.download();
-  const meta = await sharp(imgBuf).metadata();
+  const normalizedBuf = await sharp(imgBuf).rotate().png().toBuffer();
+  const meta = await sharp(normalizedBuf).metadata();
   const w = meta.width || 600;
   const h = meta.height || 600;
   const fontSize = Math.max(24, Math.floor(w / 12));
@@ -141,7 +142,7 @@ System({
   }
   svg += `</svg>`;
 
-  const out = await sharp(imgBuf)
+  const out = await sharp(normalizedBuf)
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
     .png()
     .toBuffer();

@@ -246,7 +246,7 @@ System({
   if (!match) return await message.reply("_provide text to translate *eg: i am fine;es*_");
   const idx = match.lastIndexOf(";");
   const text = idx == -1 ? [match] : [match.slice(0, idx), match.slice(idx + 1)];
-  const language = (text[1] || config.LANGUAGE).trim();
+  const language = (text[1] || config.LANG || "en").trim();
   const result = await translate(text[0], language);
   return await message.reply(result || "_failed to translate_");
 });

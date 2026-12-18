@@ -10,7 +10,7 @@ Pivi - Vince
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
 const { System, isPrivate, config, toAudio, instaDL, aptoide, pinDl, spotifyMetaData, getPlaylistData, tiktokDl, spotifyAlbum } = require("../lib/");
-const { extractUrlsFromText, sleep, getJson, isUrl, IronMan, getBuffer, resolveInstagramShare, isNeedResolve } = require('./client/');
+const { extractUrlsFromText, sleep, getJson, isUrl, IronMan, getBuffer, resolveInstagramShare, isNeedResolve, lookupMime, sendTikTokResult } = require('./client/');
 
 System({
     pattern: "(tbox|terabox)",
@@ -26,7 +26,7 @@ System({
 		const { body } = await fetch(downloadUrl);
 		await msg.reply({ stream: require('stream').Readable.fromWeb(body) }, {
 			fileName: filename,
-		    mimetype: require('mime-types').lookup(filename) || 'application/octet-stream',
+		    mimetype: lookupMime(filename),
 		    caption: '*Enjoy brother 🤍*'
 		}, 'document');
 	};
@@ -91,8 +91,9 @@ System({
       }, "poll");
   };
   const meta = await spotifyMetaData(link);
-  let txt = `*_${meta.title}_*\n*_${meta.description}_*\n\n\n\`\`\`1.⬢\`\`\` *audio*\n\`\`\`2.⬢\`\`\` *video*\n\n_*Send a number as a reply to download*_`;
-  return await message.reply({ url: meta.thumbnail }, 'image', { caption: txt });
+  if (!meta?.title) return await message.reply("*Could not fetch Spotify track metadata.*");
+  let txt = `*_${meta.title}_*\n*_${meta.description || ""}_*\n\n\n\`\`\`1.⬢\`\`\` *audio*\n\`\`\`2.⬢\`\`\` *video*\n\n_*Send a number as a reply to download*_`;
+  return await message.reply({ url: meta.thumbnail }, { caption: txt }, 'image');
 });
 
 System({
@@ -268,15 +269,17 @@ System({
     if (!match || !match.includes('threads')) return await message.send("_Need a threads media url_");
     const encodedUrl = encodeURIComponent((await extractUrlsFromText(match.trim()))[0]);
     const media = await getJson(IronMan(`ironman/dl/threads?url=${encodedUrl}`));
-    if (media.video) {
+    if (Array.isArray(media.video) && media.video.length) {
         for (const videoUrl of media.video) {
-            return await message.reply({ url: videoUrl }, { caption: "*Download🤍*" }, "video");
+            await message.reply({ url: videoUrl }, { caption: "*Download🤍*" }, "video");
         }
+        return message;
     }
-    if (media.image) {
+    if (Array.isArray(media.image) && media.image.length) {
         for (const imageUrl of media.image) {
-            return await message.reply({ url: imageUrl }, { caption: "*Download🤍*" }, "image");
+            await message.reply({ url: imageUrl }, { caption: "*Download🤍*" }, "image");
         }
+        return message;
     }
     return message;
 });
@@ -291,27 +294,7 @@ System({
   if (!isUrl(match)) return message.reply("*Reply to TikTok URL or provide a TikTok URL*");
   if (!match || !match.includes("tiktok")) return message.reply("*Reply to TikTok URL or provide a TikTok URL*");
   const data = await tiktokDl(match);
-  var vidd = data.data.find(item => item.type === 'nowatermark_hd');
-  var ved = data.data.find(item => item.type === 'nowatermark');
-  var pic = data.data.filter(item => item.type === 'photo');
-  if (vidd || ved) {
-    if (!message.isGroup) {
-      if (vidd) {
-        return await message.reply({ url: vidd.url }, { caption: "*_Downloaded_*", quoted: message.data }, "video");
-      } else {
-        return message.reply("*Video not available*");
-      }
-    } else {
-      return await message.send("Choose quality", { values: [{ displayText: "HD", id: `sendurl ${vidd?.url}` }, { displayText: "SD", id: `sendurl ${ved?.url}` }].filter(Boolean), onlyOnce: 1, withPrefix: true, participates: [message.sender] }, "poll");
-    }
-  } else if (pic.length > 0) {
-    for (var photo of pic) {
-      return await message.reply({ url: photo.url }, { caption: "*_Downloaded!_*", quoted: message.data }, "image");
-      await new Promise(resolve => setTimeout(resolve, 1000));
-    }
-  } else {
-    return message.reply("*Couldn't find media*");
-  }
+  return await sendTikTokResult(message, data);
 });
 
 System({

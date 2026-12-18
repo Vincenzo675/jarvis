@@ -6,6 +6,7 @@ const minigames = require("../lib/minigames");
 System({
   pattern: "ttt",
   fromMe: isPrivate,
+  allowBot: true,
   type: "game",
   desc: "Tic-Tac-Toe: play with a friend or the bot (group & DM)",
 }, async (m, match) => onCommand(m, match));
@@ -13,6 +14,7 @@ System({
 System({
   pattern: "chess",
   fromMe: isPrivate,
+  allowBot: true,
   type: "game",
   desc: "Chess: play vs bot or challenge someone (.chess @user)",
 }, async (m, match) => chess.onCommand(m, match));
@@ -232,9 +234,13 @@ System({
 System({
   on: "text",
   fromMe: false,
+  allowBot: true,
   dontAddCommandList: true,
 }, async (m) => {
-  await onText(m);
+  const tttMsg = m.isBot && !String(m.body || "").includes("Tic-Tac-Toe")
+    ? Object.create(m, { isBot: { value: false } })
+    : m;
+  await onText(tttMsg);
   await chess.onText(m);
   await minigames.onText(m);
   return undefined;

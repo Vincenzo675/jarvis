@@ -28,7 +28,14 @@ System({
     desc: "the bot repo link",
     type: "support"
 }, async (message) => {
-    const data = await getJson("https://api.github.com/repos/Vincenzo675/jarvis");
-    const text = `\n${data.description || ""}\n\n\n▢ *Stars:* ${data.stargazers_count}\n▢ *Forks:* ${data.forks_count}\n▢ *Watchers:* ${data.watchers_count}\n▢ *Language:* ${data.language}\n▢ *Open Issues:* ${data.open_issues_count}\n\n*Repo:* ${data.html_url}\n*Deploy:* https://jarvis-md.vercel.app/\n`;
-    return await message.send(text);
+    try {
+        const data = await getJson("https://api.github.com/repos/Vincenzo675/jarvis");
+        if (!data || data.message === "Not Found") {
+            return await message.reply("_Repository details are currently unavailable._");
+        }
+        const text = `\n${data.description || ""}\n\n\n▢ *Stars:* ${data.stargazers_count ?? 0}\n▢ *Forks:* ${data.forks_count ?? 0}\n▢ *Watchers:* ${data.watchers_count ?? 0}\n▢ *Language:* ${data.language || "JavaScript"}\n▢ *Open Issues:* ${data.open_issues_count ?? 0}\n\n*Repo:* ${data.html_url || "https://github.com/Vincenzo675/jarvis"}\n*Deploy:* https://jarvis-md.vercel.app/\n`;
+        return await message.send(text);
+    } catch (_) {
+        return await message.reply("_Could not fetch repository details right now._");
+    }
 });

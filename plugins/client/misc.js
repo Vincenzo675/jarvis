@@ -126,8 +126,84 @@ const clockString = (duration) => {
     return hours + ":" + minutes + ":" + seconds;
 };
 
+const MIME_BY_EXT = {
+  mp4: "video/mp4", mkv: "video/x-matroska", webm: "video/webm", mov: "video/quicktime",
+  mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
+  pdf: "application/pdf", zip: "application/zip", rar: "application/vnd.rar", "7z": "application/x-7z-compressed",
+  apk: "application/vnd.android.package-archive", txt: "text/plain", json: "application/json",
+};
+
+function formatKolkataDate(epochSec) {
+  const num = Number(epochSec);
+  if (!Number.isFinite(num) || num <= 0) return "unknown";
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(num * 1000))
+      .map((p) => [p.type, p.value])
+  );
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+function lookupMime(filename = "") {
+  try {
+    const mt = require("mime-types");
+    const found = mt.lookup(filename);
+    if (found) return found;
+  } catch (_) {}
+  const ext = String(filename).split(".").pop().toLowerCase();
+  return MIME_BY_EXT[ext] || "application/octet-stream";
+}
+
+async function sendTikTokResult(message, data, { isAutodl = false } = {}) {
+  const list = Array.isArray(data?.data) ? data.data : [];
+  const vidd = list.find((item) => item.type === "nowatermark_hd" && item.url);
+  const ved = list.find((item) => item.type === "nowatermark" && item.url);
+  const pic = list.filter((item) => item.type === "photo" && item.url);
+
+  if (vidd || ved) {
+    const fallbackUrl = vidd?.url || ved?.url;
+    if (!message.isGroup || !(vidd && ved)) {
+      return await message.reply({ url: fallbackUrl }, { caption: "*_Downloaded_*", quoted: message.data }, "video");
+    }
+    return await message.send(
+      "Choose quality",
+      {
+        values: [
+          { displayText: "HD", id: `sendurl ${vidd.url}` },
+          { displayText: "SD", id: `sendurl ${ved.url}` },
+        ],
+        onlyOnce: 1,
+        withPrefix: true,
+        participates: [message.sender],
+      },
+      "poll"
+    );
+  }
+  if (pic.length > 0) {
+    for (let i = 0; i < pic.length; i++) {
+      await message.reply({ url: pic[i].url }, { caption: "*_Downloaded!_*", quoted: message.data }, "image");
+      if (i < pic.length - 1) await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+    return true;
+  }
+  return isAutodl ? false : await message.reply("*Couldn't find media*");
+}
+
 module.exports = { 
   getCurrencyByPhoneNumber,
   readMore,
-  clockString
+  clockString,
+  formatKolkataDate,
+  lookupMime,
+  sendTikTokResult,
 };
