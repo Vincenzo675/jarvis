@@ -11,7 +11,6 @@ Jarvis - Loki-Xer
 
 const plugins = require("../lib/system");
 const { System, isPrivate, config } = require("../lib");
-const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require("../lib/bailys");
 const { uptime } = require("os");
 const { version } = require('../package.json');
 const { isUrl, clockString } = require('./client/');
@@ -93,38 +92,6 @@ function formatFullMenu(message, categories, byCategory) {
     return full.trim();
 }
 
-function buildMenuRows(categories, byCategory) {
-    const rows = categories.map((cat, i) => ({
-        header: "",
-        title: `${i + 1}. ${cat.toUpperCase()} MENU`,
-        description: `${byCategory.get(cat).length} commands`,
-        id: `menu:${cat}`
-    }));
-    rows.push({
-        header: "",
-        title: "0. ALL COMMANDS",
-        description: "Show every command in all categories",
-        id: "menu:all"
-    });
-    return rows;
-}
-
-async function buildMediaHeader(message, rawUrl) {
-    const cleanUrl = rawUrl.replace(/&gif/g, '');
-    const isGif = rawUrl.includes('&gif');
-    const isVideo = isGif || /\.(mp4|mov|mkv|webm)(\?|$)/i.test(cleanUrl);
-    const mediaPayload = isVideo
-        ? { video: { url: cleanUrl }, gifPlayback: isGif }
-        : { image: { url: cleanUrl } };
-    const mediaMsg = await prepareWAMessageMedia(mediaPayload, {
-        upload: message.client.waUploadToServer
-    });
-    return {
-        hasMediaAttachment: true,
-        ...(isVideo ? { videoMessage: mediaMsg.videoMessage } : { imageMessage: mediaMsg.imageMessage })
-    };
-}
-
 System({
     pattern: 'menu',
     fromMe: isPrivate,
@@ -146,116 +113,23 @@ System({
         return await message.send(text);
     }
 
-    const [botName, , rawUrl = ""] = config.BOT_INFO.split(';');
-    const headerText = buildHeader(message);
-    const rows = buildMenuRows(categories, byCategory);
-
-    let headerObj = { title: botName || "Pivi", hasMediaAttachment: false };
-    if (isUrl(rawUrl)) {
-        try {
-            headerObj = await buildMediaHeader(message, rawUrl);
-        } catch (_) {
-            headerObj = { title: botName || "Pivi", hasMediaAttachment: false };
-        }
-    }
-
-    const interactiveContent = {
-        viewOnceMessage: {
-            message: {
-                messageContextInfo: {
-                    deviceListMetadata: {},
-                    deviceListMetadataVersion: 2
-                },
-                interactiveMessage: proto.Message.InteractiveMessage.create({
-                    body: proto.Message.InteractiveMessage.Body.create({
-                        text: `${headerText}\n\n_Made with 🤍_`
-                    }),
-                    footer: proto.Message.InteractiveMessage.Footer.create({
-                        text: "Tap the button below to select a menu"
-                    }),
-                    header: proto.Message.InteractiveMessage.Header.create(headerObj),
-                    nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-                        buttons: [
-                            {
-                                name: "single_select",
-                                buttonParamsJson: JSON.stringify({
-                                    title: "📋 Show Menu",
-                                    sections: [
-                                        {
-                                            title: "Menu Categories",
-                                            highlight_label: botName || "Pivi",
-                                            rows
-                                        }
-                                    ]
-                                })
-                            }
-                        ]
-                    })
-                })
-            }
-        }
-    };
-
-    const waMsg = generateWAMessageFromContent(message.jid, interactiveContent, {
-        userJid: message.client.user?.id,
-        quoted: message.data
+    let menu = `${buildHeader(message)}\n\n*Reply to this message with a number:*\n\n`;
+    categories.forEach((cat, i) => {
+        menu += `*${i + 1}.* ${cat} _(${byCategory.get(cat).length})_\n`;
     });
+    menu += `*0.* all commands\n\n_Made with 🤍_`;
 
-    await message.client.relayMessage(message.jid, waMsg.message, {
-        messageId: waMsg.key.id,
-        additionalNodes: [
-            {
-                tag: "biz",
-                attrs: {},
-                content: [
-                    {
-                        tag: "interactive",
-                        attrs: { type: "native_flow", v: "1" },
-                        content: [
-                            {
-                                tag: "native_flow",
-                                attrs: { name: "single_select" }
-                            }
-                        ]
-                    }
-                ]
-            }
-        ]
-    });
-    return waMsg;
-});
-
-System({
-    on: "all",
-    fromMe: isPrivate,
-    dontAddCommandList: true
-}, async (message) => {
-    const msgContent = message.data?.message;
-    let selectedId = msgContent?.listResponseMessage?.singleSelectReply?.selectedRowId;
-
-    if (!selectedId && msgContent?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
-        try {
-            const parsed = JSON.parse(msgContent.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
-            selectedId = parsed?.id;
-        } catch (_) {
-            return;
-        }
+    let url = config.BOT_INFO.split(';')[2] || "";
+    let sent;
+    if (isUrl(url)) {
+        const options = config.BOT_INFO.includes('&gif') ? { gifPlayback: true, caption: menu } : { caption: menu };
+        url = url.replace(/&gif/g, '');
+        sent = await message.sendFromUrl(url, options);
+    } else {
+        sent = await message.send(menu);
     }
-
-    if (!selectedId || !selectedId.startsWith("menu:")) return;
-
-    const selected = selectedId.slice(5);
-    const { categories, byCategory } = getCategorizedCommands();
-
-    if (selected === "all") {
-        return await message.reply(formatFullMenu(message, categories, byCategory));
-    }
-
-    const cmds = byCategory.get(selected);
-    if (!cmds?.length) {
-        return await message.reply(`_No commands found in "${selected}"._`);
-    }
-    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
+    saveMenuSession(sent, categories);
+    return sent;
 });
 
 System({
