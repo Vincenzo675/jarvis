@@ -70,29 +70,51 @@ function getCategoryIcon(cat) {
     return CATEGORY_ICONS[cat] || "📌";
 }
 
+function getGreeting(hour) {
+    if (hour < 12) return "Good Morning 🌅";
+    if (hour < 17) return "Good Afternoon ☀️";
+    if (hour < 20) return "Good Evening 🌇";
+    return "Good Night 🌙";
+}
+
 function buildHeader(message) {
     const [botName, ownerName] = config.BOT_INFO.split(';');
-    const [date = "", time = ""] = new Date().toLocaleString("en-IN", { timeZone: config.TIMEZONE }).split(",");
+    const now = new Date(new Date().toLocaleString("en-US", { timeZone: config.TIMEZONE }));
+    const date = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    const time = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    const day = now.toLocaleDateString("en-US", { weekday: "long" });
     const user = (message.pushName || "User").replace(/[\r\n]+/gm, "").trim();
-    return `╔══✦〔 *${(botName || "Pivi").trim().toUpperCase()}* 〕✦══╗
-┃ 👤 *User*    : ${user}
-┃ 👑 *Owner*   : ${(ownerName || botName || "Vince").trim()}
-┃ 📦 *Plugins* : ${plugins.commands.length}
-┃ ⚙️ *Prefix*  : ${message.prefix}
-┃ ⏱️ *Uptime*  : ${clockString(uptime())}
-┃ 📅 *Date*    : ${date.trim()}
-┃ 🕒 *Time*    : ${time.trim()}
-┃ 🏷️ *Version* : v${version}
-╚══════════════════════╝`;
+    const mode = (config.WORK_TYPE || "private").toUpperCase();
+
+    return `╭─「 *\`U S E R\`* 」
+│ • *Name:* ${user}
+│ • *Mode:* ${mode}
+│ • *Prefix:* ${message.prefix || "."}
+╰────
+
+╭─「 *\`T O D A Y\`* 」
+│ • *${getGreeting(now.getHours())}*
+│ • *Day:* ${day}
+│ • *Date:* ${date}
+│ • *Time:* ${time}
+╰────
+
+╭─「 *\`I N F O\`* 」
+│ • *Bot:* ${(botName || "Pivi").trim()}
+│ • *Owner:* ${(ownerName || "Vince").trim()}
+│ • *Plugins:* ${plugins.commands.length}
+│ • *Uptime:* ${clockString(uptime())}
+│ • *Version:* v${version}
+╰────`;
 }
 
 function formatCategoryBlock(cat, cmds, prefix = "") {
     const icon = getCategoryIcon(cat);
-    let block = `╭───〔 ${icon} *${cat.toUpperCase()} MENU* 〕───╮\n│\n`;
+    let block = `╭─「 ${icon} *\`${cat.toUpperCase()}\`* 」\n`;
     for (const { cmd, desc } of cmds) {
-        block += `│  ▸ *${prefix}${cmd}*${desc ? ` — _${desc}_` : ""}\n`;
+        block += `│ • *${prefix}${cmd}*${desc ? ` — _${desc}_` : ""}\n`;
     }
-    block += `│\n╰─────────────────────────╯`;
+    block += `╰────`;
     return block;
 }
 
@@ -136,13 +158,13 @@ System({
         return await message.send(text);
     }
 
-    let menu = `${buildHeader(message)}\n\n╭───〔 *MENU CATEGORIES* 〕───╮\n│\n`;
+    let menu = `${buildHeader(message)}\n\n╭─「 *\`M E N U\`* 」\n`;
     categories.forEach((cat, i) => {
         const num = String(i + 1).padStart(2, "0");
         const label = cat.charAt(0).toUpperCase() + cat.slice(1);
-        menu += `│  *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
+        menu += `│ • *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
     });
-    menu += `│  *00.* 📜 All Commands\n│\n╰─────────────────────────╯\n_💡 Reply with a number to open a menu_`;
+    menu += `│ • *00.* 📜 All Commands\n╰────\n_💡 Reply with a number to open a menu_`;
 
     let url = config.BOT_INFO.split(';')[2] || "";
     let sent;
