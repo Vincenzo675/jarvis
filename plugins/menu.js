@@ -47,29 +47,52 @@ function getCategorizedCommands(filterType = null) {
     return { categories, byCategory };
 }
 
+const CATEGORY_ICONS = {
+    ai: "🤖",
+    converter: "🎨",
+    download: "📥",
+    game: "🎮",
+    greetings: "👋",
+    group: "👥",
+    manage: "🛠️",
+    misc: "✨",
+    news: "📰",
+    privacy: "🔒",
+    search: "🔍",
+    server: "🖥️",
+    stalk: "👀",
+    support: "💬",
+    tools: "🧰",
+    whatsapp: "📱"
+};
+
+function getCategoryIcon(cat) {
+    return CATEGORY_ICONS[cat] || "📌";
+}
+
 function buildHeader(message) {
     const [botName, ownerName] = config.BOT_INFO.split(';');
-    const [date, time] = new Date().toLocaleString("en-IN", { timeZone: config.TIMEZONE }).split(",");
-    return `╭━━━〔 ${botName || "Pivi"} ⁩〕━━━┈⊷
-┃⛯╭──────────────
-┃⛯│ *owner* : ${ownerName || botName || "Vince"}
-┃⛯│ *user* : ${(message.pushName || "User").replace(/[\r\n]+/gm, "")}
-┃⛯│ *plugins* : ${plugins.commands.length}
-┃⛯│ *prefix* : ${message.prefix}
-┃⛯│ *date* : ${date}
-┃⛯│ *time* : ${time}
-┃⛯│ *uptime* : ${clockString(uptime())}
-┃⛯│ *version* : ᴠ${version}
-┃⛯╰──────────────
-╰━━━━━━━━━━━━━━━┈⊷`;
+    const [date = "", time = ""] = new Date().toLocaleString("en-IN", { timeZone: config.TIMEZONE }).split(",");
+    const user = (message.pushName || "User").replace(/[\r\n]+/gm, "").trim();
+    return `╔══✦〔 *${(botName || "Pivi").trim().toUpperCase()}* 〕✦══╗
+┃ 👤 *User*    : ${user}
+┃ 👑 *Owner*   : ${(ownerName || botName || "Vince").trim()}
+┃ 📦 *Plugins* : ${plugins.commands.length}
+┃ ⚙️ *Prefix*  : ${message.prefix}
+┃ ⏱️ *Uptime*  : ${clockString(uptime())}
+┃ 📅 *Date*    : ${date.trim()}
+┃ 🕒 *Time*    : ${time.trim()}
+┃ 🏷️ *Version* : v${version}
+╚══════════════════════╝`;
 }
 
 function formatCategoryBlock(cat, cmds, prefix = "") {
-    let block = `╭━━━〔 *${cat.toUpperCase()} MENU* 〕━━━┈⊷\n`;
+    const icon = getCategoryIcon(cat);
+    let block = `╭───〔 ${icon} *${cat.toUpperCase()} MENU* 〕───╮\n│\n`;
     for (const { cmd, desc } of cmds) {
-        block += `┃ ☍ *${prefix}${cmd}*${desc ? ` — _${desc}_` : ""}\n`;
+        block += `│  ▸ *${prefix}${cmd}*${desc ? ` — _${desc}_` : ""}\n`;
     }
-    block += `╰━━━━━━━━━━━━━━━┈⊷`;
+    block += `│\n╰─────────────────────────╯`;
     return block;
 }
 
@@ -113,11 +136,13 @@ System({
         return await message.send(text);
     }
 
-    let menu = `${buildHeader(message)}\n\n*Reply to this message with a number:*\n\n`;
+    let menu = `${buildHeader(message)}\n\n╭───〔 *MENU CATEGORIES* 〕───╮\n│\n`;
     categories.forEach((cat, i) => {
-        menu += `*${i + 1}.* ${cat} _(${byCategory.get(cat).length})_\n`;
+        const num = String(i + 1).padStart(2, "0");
+        const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+        menu += `│  *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
     });
-    menu += `*0.* all commands\n\n_Made with 🤍_`;
+    menu += `│  *00.* 📜 All Commands\n│\n╰─────────────────────────╯\n_💡 Reply with a number to open a menu_`;
 
     let url = config.BOT_INFO.split(';')[2] || "";
     let sent;
@@ -146,7 +171,7 @@ System({
     let session = menuSessions.get(quotedId);
     if (!session) {
         const quotedText = message.reply_message?.text || message.reply_message?.caption || "";
-        if (!quotedText.includes("Reply to this message with a number:")) return;
+        if (!quotedText.includes("Reply with a number to open a menu")) return;
         session = { categories: getCategorizedCommands().categories };
     }
 
