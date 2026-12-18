@@ -2,7 +2,7 @@
     "name": "pivi",
     "version":"2.5.0",
     "description": "Pivi Multi Device whatsapp bot",
-    "logo": "https://graph.org/file/58ea74675af7836579a3a.jpg",
+    "logo": "https://lokixer.onrender.com/file/gfjixgeechjwl.jpg",
     "keywords": ["nodejs"],
     "repository": "https://github.com/Vincenzo675/jarvis",
     "website": "https://github.com/Vincenzo675/jarvis",
@@ -12,7 +12,7 @@
         "BOT_INFO": {
             "description": "botname;ownername;image url",
             "required": true,
-            "value":"Pivi;Vince;https://graph.org/file/1506e5842805b0968c5cf.mp4"
+            "value":"Pivi;Vince;https://lokixer.onrender.com/file/gfjixgeechjwl.jpg"
         },
         "MENU_FONT": {
             "description": "type;plugin name, have to be less than 35",
@@ -22,7 +22,7 @@
         "AUDIO_DATA": {
             "description": "audio package name",
             "required": true,
-            "value":"Vince;Pivi;https://graph.org/file/58ea74675af7836579a3a.jpg"
+            "value":"Vince;Pivi;https://lokixer.onrender.com/file/gfjixgeechjwl.jpg"
         },
         "WARN_COUNT": {
             "description": "warn count",
@@ -32,7 +32,7 @@
         "MEDIA_DATA": {
             "description": "media data that uses in list",
             "required": true,
-            "value":"ʟɪꜱᴛ ᴍᴇɴᴜ;Pivi;https://graph.org/file/58ea74675af7836579a3a.jpg"
+            "value":"ʟɪꜱᴛ ᴍᴇɴᴜ;Pivi;https://lokixer.onrender.com/file/gfjixgeechjwl.jpg"
         },
         "HANDLER": {
             "description": "handler for bot. all so can be null or false",
