@@ -10,6 +10,7 @@ Pivi - Vince
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
 const crypto = require("crypto");
+const os = require("os");
 const axios = require("axios");
 const { System, isPrivate } = require("../lib/");
 
@@ -341,4 +342,346 @@ System({
   const chars = text.length;
   const lines = text.split(/\r?\n/).length;
   return message.reply(`📊 *Text Stats:*\n• *Words:* ${words}\n• *Characters:* ${chars}\n• *Lines:* ${lines}`);
+});
+
+System({
+  pattern: "sysinfo",
+  fromMe: isPrivate,
+  type: "server",
+  desc: "Show server CPU, RAM, OS, and uptime diagnostics",
+}, async (message) => {
+  const totalMem = os.totalmem() / (1024 ** 3);
+  const freeMem = os.freemem() / (1024 ** 3);
+  const usedMem = totalMem - freeMem;
+  const cpus = os.cpus() || [];
+  const up = os.uptime();
+  const hrs = Math.floor(up / 3600);
+  const mins = Math.floor((up % 3600) / 60);
+  return message.reply(
+    `🖥️ *SYSTEM INFO*\n\n` +
+    `• *OS:* ${os.type()} ${os.release()} (${os.arch()})\n` +
+    `• *CPU:* ${cpus[0]?.model || "N/A"} (${cpus.length} cores)\n` +
+    `• *RAM:* ${usedMem.toFixed(2)} GB / ${totalMem.toFixed(2)} GB\n` +
+    `• *Node:* ${process.version}\n` +
+    `• *Host Uptime:* ${hrs}h ${mins}m`
+  );
+});
+
+const UNIT_FACTORS = {
+  // length -> meters
+  m: ["len", 1], km: ["len", 1000], cm: ["len", 0.01], mm: ["len", 0.001],
+  mi: ["len", 1609.344], ft: ["len", 0.3048], in: ["len", 0.0254], yd: ["len", 0.9144],
+  // weight -> grams
+  g: ["wt", 1], kg: ["wt", 1000], mg: ["wt", 0.001], lb: ["wt", 453.59237], oz: ["wt", 28.34952],
+  // data -> bytes
+  b: ["data", 1], kb: ["data", 1024], mb: ["data", 1024 ** 2], gb: ["data", 1024 ** 3], tb: ["data", 1024 ** 4],
+};
+
+System({
+  pattern: "unit",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Convert units (.unit 10 km mi | .unit 100 c f)",
+}, async (message, match) => {
+  const parts = (match || "").trim().toLowerCase().split(/\s+/);
+  const val = Number(parts[0]);
+  const from = parts[1];
+  const to = parts[2];
+  if (!Number.isFinite(val) || !from || !to) {
+    return message.reply("_Usage: .unit 10 km mi or .unit 100 c f_");
+  }
+  if (["c", "f", "k"].includes(from) && ["c", "f", "k"].includes(to)) {
+    const celsius = from === "c" ? val : from === "f" ? (val - 32) * (5 / 9) : val - 273.15;
+    const out = to === "c" ? celsius : to === "f" ? celsius * (9 / 5) + 32 : celsius + 273.15;
+    return message.reply(`📐 *${val} ${from.toUpperCase()}* = *${out.toFixed(2)} ${to.toUpperCase()}*`);
+  }
+  const f1 = UNIT_FACTORS[from];
+  const f2 = UNIT_FACTORS[to];
+  if (!f1 || !f2 || f1[0] !== f2[0]) {
+    return message.reply("_Unsupported or mismatched units._");
+  }
+  const out = (val * f1[1]) / f2[1];
+  return message.reply(`📐 *${val} ${from}* = *${Number(out.toFixed(4))} ${to}*`);
+});
+
+System({
+  pattern: "timer",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Set a reminder timer (.timer 30 Tea is ready)",
+}, async (message, match) => {
+  const parts = (match || "").trim().split(/\s+/);
+  const secs = parseInt(parts[0], 10);
+  const label = parts.slice(1).join(" ") || "Time's up!";
+  if (!Number.isFinite(secs) || secs < 1 || secs > 3600) {
+    return message.reply("_Usage: .timer <1-3600 seconds> [note]_");
+  }
+  await message.reply(`⏱️ Timer set for *${secs}s* (${label})`);
+  setTimeout(() => {
+    message.reply(`⏰ *Timer Finished:* ${label}`).catch(() => {});
+  }, secs * 1000);
+});
+
+System({
+  pattern: "poll",
+  fromMe: isPrivate,
+  type: "group",
+  desc: "Create a poll (.poll Question | Opt1 | Opt2 | ...)",
+}, async (message, match) => {
+  const parts = (match || "").split("|").map((s) => s.trim()).filter(Boolean);
+  if (parts.length < 3 || parts.length > 13) {
+    return message.reply("_Usage: .poll Best language? | JS | Python | Go_");
+  }
+  const [question, ...options] = parts;
+  return message.client.sendMessage(message.jid, {
+    poll: { name: question, values: options, selectableCount: 1 }
+  });
+});
+
+System({
+  pattern: "pick",
+  fromMe: isPrivate,
+  type: "misc",
+  desc: "Pick a random option (.pick Pizza | Burger | Sushi)",
+}, async (message, match) => {
+  const opts = (match || "").split("|").map((s) => s.trim()).filter(Boolean);
+  if (opts.length < 2) return message.reply("_Usage: .pick Pizza | Burger | Sushi_");
+  const chosen = opts[Math.floor(Math.random() * opts.length)];
+  return message.reply(`🎯 I pick: *${chosen}*`);
+});
+
+System({
+  pattern: "rate",
+  fromMe: isPrivate,
+  type: "misc",
+  desc: "Rate anything from 0 to 100%",
+}, async (message, match) => {
+  const thing = (match || "").trim();
+  if (!thing) return message.reply("_Usage: .rate Pivi_");
+  const score = Math.floor(Math.random() * 101);
+  return message.reply(`📊 I rate *${thing}* a solid *${score}/100*!`);
+});
+
+System({
+  pattern: "roast",
+  fromMe: isPrivate,
+  type: "misc",
+  desc: "Send a lighthearted English roast",
+}, async (message) => {
+  const roasts = [
+    "You're the reason the gene pool needs a lifeguard.",
+    "I'd agree with you, but then we'd both be wrong.",
+    "You have something on your chin... no, the third one down.",
+    "You bring everyone so much joy... when you leave the room.",
+    "Your secrets are always safe with me. I never even listen when you tell me them."
+  ];
+  const target = message.mention?.[0] || message.reply_message?.sender;
+  const prefix = target ? `@${target.split("@")[0]} ` : "";
+  return message.reply(`🔥 ${prefix}${roasts[Math.floor(Math.random() * roasts.length)]}`, target ? { mentions: [target] } : {});
+});
+
+System({
+  pattern: "compliment",
+  fromMe: isPrivate,
+  type: "misc",
+  desc: "Send a genuine compliment",
+}, async (message) => {
+  const list = [
+    "You have a great sense of humor!",
+    "Your creativity is seriously inspiring.",
+    "You make every chat better just by being here.",
+    "You're sharper than a freshly compiled TypeScript build.",
+    "Your energy is contagious in the best way!"
+  ];
+  const target = message.mention?.[0] || message.reply_message?.sender;
+  const prefix = target ? `@${target.split("@")[0]} ` : "";
+  return message.reply(`🌟 ${prefix}${list[Math.floor(Math.random() * list.length)]}`, target ? { mentions: [target] } : {});
+});
+
+System({
+  pattern: "urlencode",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "URL-encode text",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Usage: .urlencode hello world!_");
+  return message.reply(encodeURIComponent(text));
+});
+
+System({
+  pattern: "urldecode",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "URL-decode text",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Usage: .urldecode hello%20world%21_");
+  try {
+    return message.reply(decodeURIComponent(text));
+  } catch (_) {
+    return message.reply("_Invalid URL-encoded text._");
+  }
+});
+
+System({
+  pattern: "countdown",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Countdown to a future date (.countdown 2027-01-01)",
+}, async (message, match) => {
+  const raw = (match || "").trim();
+  const target = new Date(raw);
+  if (!raw || Number.isNaN(target.getTime())) {
+    return message.reply("_Usage: .countdown YYYY-MM-DD (e.g. .countdown 2027-01-01)_");
+  }
+  const diff = target.getTime() - Date.now();
+  if (diff <= 0) return message.reply(`📅 *${raw}* has already passed!`);
+  const days = Math.floor(diff / 86400000);
+  const hours = Math.floor((diff % 86400000) / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  return message.reply(`⏳ *Countdown to ${raw}:*\n*${days}d ${hours}h ${mins}m* remaining`);
+});
+
+const todoLists = new Map();
+
+System({
+  pattern: "todo",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Manage a quick todo list (.todo add/list/done/clear)",
+}, async (message, match) => {
+  const chat = message.chat || message.jid;
+  const raw = (match || "").trim();
+  const [sub, ...rest] = raw.split(/\s+/);
+  const action = (sub || "list").toLowerCase();
+  const arg = rest.join(" ").trim();
+  const list = todoLists.get(chat) || [];
+
+  if (action === "add") {
+    if (!arg) return message.reply("_Usage: .todo add Buy milk_");
+    list.push(arg);
+    todoLists.set(chat, list);
+    return message.reply(`✅ Added todo *#${list.length}*: ${arg}`);
+  }
+  if (action === "done" || action === "del" || action === "remove") {
+    const idx = parseInt(arg, 10) - 1;
+    if (!Number.isFinite(idx) || idx < 0 || idx >= list.length) {
+      return message.reply("_Usage: .todo done <number>_");
+    }
+    const [removed] = list.splice(idx, 1);
+    todoLists.set(chat, list);
+    return message.reply(`☑️ Completed: ~${removed}~`);
+  }
+  if (action === "clear") {
+    todoLists.delete(chat);
+    return message.reply("🗑️ *Todo list cleared.*");
+  }
+  if (!list.length) return message.reply("📝 *Your todo list is empty.*\n_Add one with `.todo add <task>`_");
+  return message.reply(`📝 *TODO LIST*\n\n${list.map((t, i) => `*${i + 1}.* ${t}`).join("\n")}`);
+});
+
+System({
+  pattern: "emojify",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Convert text into regional emoji letters",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim().toLowerCase();
+  if (!text) return message.reply("_Usage: .emojify hello_");
+  const digits = { "0":"0️⃣","1":"1️⃣","2":"2️⃣","3":"3️⃣","4":"4️⃣","5":"5️⃣","6":"6️⃣","7":"7️⃣","8":"8️⃣","9":"9️⃣" };
+  const out = [...text].map((ch) => {
+    if (ch >= "a" && ch <= "z") return String.fromCodePoint(0x1f1e6 + ch.charCodeAt(0) - 97);
+    if (digits[ch]) return digits[ch];
+    if (ch === " ") return "   ";
+    return ch;
+  }).join(" ");
+  return message.reply(out);
+});
+
+System({
+  pattern: "palindrome",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Check if text is a palindrome",
+}, async (message, match) => {
+  const raw = (match || "").trim();
+  if (!raw) return message.reply("_Usage: .palindrome racecar_");
+  const clean = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const isPal = clean.length > 0 && clean === [...clean].reverse().join("");
+  return message.reply(`🪞 *"${raw}"* is ${isPal ? "*a palindrome!* ✅" : "*not a palindrome.* ❌"}`);
+});
+
+System({
+  pattern: "anagram",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Check if two words/phrases are anagrams (.anagram listen | silent)",
+}, async (message, match) => {
+  const [a = "", b = ""] = (match || "").split("|").map((s) => s.trim());
+  if (!a || !b) return message.reply("_Usage: .anagram listen | silent_");
+  const norm = (s) => [...s.toLowerCase().replace(/[^a-z0-9]/g, "")].sort().join("");
+  const ok = norm(a) === norm(b);
+  return message.reply(`🔤 *"${a}"* & *"${b}"* are ${ok ? "*anagrams!* ✅" : "*not anagrams.* ❌"}`);
+});
+
+const CITY_ZONES = {
+  london: "Europe/London", paris: "Europe/Paris", berlin: "Europe/Berlin",
+  newyork: "America/New_York", nyc: "America/New_York", la: "America/Los_Angeles",
+  tokyo: "Asia/Tokyo", seoul: "Asia/Seoul", dubai: "Asia/Dubai",
+  sydney: "Australia/Sydney", toronto: "America/Toronto", utc: "UTC"
+};
+
+System({
+  pattern: "time",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Get current time in a city or timezone (.time Tokyo)",
+}, async (message, match) => {
+  const raw = (match || "").trim();
+  if (!raw) return message.reply("_Usage: .time Tokyo or .time America/New_York_");
+  const tz = CITY_ZONES[raw.toLowerCase().replace(/\s+/g, "")] || raw;
+  try {
+    const formatted = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      weekday: "short", year: "numeric", month: "short", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true,
+    }).format(new Date());
+    return message.reply(`🕒 *Time in ${tz}:*\n${formatted}`);
+  } catch (_) {
+    return message.reply(`_Invalid city/timezone "${raw}". Try \`Tokyo\`, \`London\`, \`America/New_York\`, or \`UTC\`._`);
+  }
+});
+
+function caesarShift(str, shift) {
+  return [...str].map((ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 65 && code <= 90) return String.fromCharCode(((code - 65 + shift) % 26 + 26) % 26 + 65);
+    if (code >= 97 && code <= 122) return String.fromCharCode(((code - 97 + shift) % 26 + 26) % 26 + 97);
+    return ch;
+  }).join("");
+}
+
+System({
+  pattern: "rot13",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Encode/decode text with ROT13",
+}, async (message, match) => {
+  const text = (match || message.reply_message?.text || "").trim();
+  if (!text) return message.reply("_Usage: .rot13 Hello World_");
+  return message.reply(caesarShift(text, 13));
+});
+
+System({
+  pattern: "caesar",
+  fromMe: isPrivate,
+  type: "tools",
+  desc: "Shift text with Caesar cipher (.caesar 3 Hello)",
+}, async (message, match) => {
+  const parts = (match || "").trim().split(/\s+/);
+  const shift = parseInt(parts[0], 10);
+  const text = parts.slice(1).join(" ") || message.reply_message?.text || "";
+  if (!Number.isFinite(shift) || !text) return message.reply("_Usage: .caesar 3 Hello World_");
+  return message.reply(caesarShift(text, shift));
 });

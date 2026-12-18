@@ -11,7 +11,6 @@ Pivi - Vince
 
 const plugins = require("../lib/system");
 const { System, isPrivate, config } = require("../lib");
-const { proto, generateWAMessageFromContent, prepareWAMessageMedia } = require("../lib/bailys");
 const os = require("os");
 const { uptime } = os;
 const { version } = require('../package.json');
@@ -60,7 +59,6 @@ const CATEGORY_ICONS = {
     misc: "✨",
     news: "📰",
     privacy: "🔒",
-    rpg: "⚔️",
     search: "🔍",
     server: "🖥️",
     stalk: "👀",
@@ -176,134 +174,21 @@ System({
         const label = cat.charAt(0).toUpperCase() + cat.slice(1);
         menu += `│ • *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
     });
-    menu += `│ • *00.* 📜 All Commands\n╰────\n_💡 Tap *Show Menu* or reply with a number_`;
+    menu += `│ • *00.* 📜 All Commands\n╰────\n_💡 Reply with a number (e.g. 1) to open a menu_`;
 
     let url = config.BOT_INFO.split(';')[2] || "";
     const cleanUrl = url.replace(/&gif/g, '');
     const isGif = url.includes('&gif');
 
-    try {
-        let img = null;
-        let video = null;
-        if (isUrl(cleanUrl)) {
-            const isVideo = isGif || /\.(mp4|mov|mkv|webm)(\?|$)/i.test(cleanUrl);
-            if (isVideo) {
-                video = await prepareWAMessageMedia({ video: { url: cleanUrl }, gifPlayback: isGif }, { upload: message.client.waUploadToServer });
-            } else {
-                img = await prepareWAMessageMedia({ image: { url: cleanUrl } }, { upload: message.client.waUploadToServer });
-            }
-        }
-
-        const rows = categories.map((cat, i) => ({
-            header: "",
-            title: `${String(i + 1).padStart(2, "0")}. ${getCategoryIcon(cat)} ${cat.toUpperCase()} MENU`,
-            description: `${byCategory.get(cat).length} commands`,
-            id: `menu:${cat}`
-        }));
-        rows.push({
-            header: "",
-            title: "00. 📜 ALL COMMANDS",
-            description: "Show every command in all categories",
-            id: "menu:all"
-        });
-
-        const interactiveMessage = {
-            body: { text: buildHeader(message) },
-            footer: { text: "Pivi • Tap Show Menu below" },
-            header: {
-                hasMediaAttachment: !!(img?.imageMessage || video?.videoMessage),
-                imageMessage: img?.imageMessage || null,
-                videoMessage: video?.videoMessage || null,
-            },
-            nativeFlowMessage: {
-                buttons: [
-                    {
-                        name: "single_select",
-                        buttonParamsJson: JSON.stringify({
-                            title: "📋 Show Menu",
-                            sections: [{ title: "Select a Category", rows }]
-                        })
-                    },
-                    {
-                        name: "quick_reply",
-                        buttonParamsJson: JSON.stringify({
-                            display_text: "📜 All Commands",
-                            id: "menu:all"
-                        })
-                    }
-                ],
-                messageParamsJson: "",
-            },
-        };
-
-        const messageContent = proto.Message.fromObject({
-            viewOnceMessage: {
-                message: {
-                    messageContextInfo: {
-                        deviceListMetadata: {},
-                        deviceListMetadataVersion: 2,
-                    },
-                    interactiveMessage,
-                },
-            },
-        });
-
-        const msgs = await generateWAMessageFromContent(message.jid, messageContent, {
-            quoted: message.data,
-            userJid: message.client.user?.id,
-        });
-
-        await message.client.relayMessage(message.jid, msgs.message, {
-            messageId: msgs.key.id,
-        });
-        saveMenuSession(msgs, categories);
-        return msgs;
-    } catch (_) {
-        let sent;
-        if (isUrl(cleanUrl)) {
-            const options = isGif ? { gifPlayback: true, caption: menu } : { caption: menu };
-            sent = await message.sendFromUrl(cleanUrl, options);
-        } else {
-            sent = await message.send(menu);
-        }
-        saveMenuSession(sent, categories);
-        return sent;
+    let sent;
+    if (isUrl(cleanUrl)) {
+        const options = isGif ? { gifPlayback: true, caption: menu } : { caption: menu };
+        sent = await message.sendFromUrl(cleanUrl, options);
+    } else {
+        sent = await message.send(menu);
     }
-});
-
-System({
-    on: "all",
-    fromMe: isPrivate,
-    dontAddCommandList: true
-}, async (message) => {
-    const msgContent = message.data?.message;
-    let selectedId = msgContent?.listResponseMessage?.singleSelectReply?.selectedRowId
-        || msgContent?.templateButtonReplyMessage?.selectedId
-        || msgContent?.buttonsResponseMessage?.selectedButtonId;
-
-    if (!selectedId && msgContent?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
-        try {
-            const parsed = JSON.parse(msgContent.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
-            selectedId = parsed?.id;
-        } catch (_) {
-            return;
-        }
-    }
-
-    if (!selectedId || !selectedId.startsWith("menu:")) return;
-
-    const selected = selectedId.slice(5);
-    const { categories, byCategory } = getCategorizedCommands();
-
-    if (selected === "all") {
-        return await message.reply(formatFullMenu(message, categories, byCategory));
-    }
-
-    const cmds = byCategory.get(selected);
-    if (!cmds?.length) {
-        return await message.reply(`_No commands found in "${selected}"._`);
-    }
-    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
+    saveMenuSession(sent, categories);
+    return sent;
 });
 
 System({
@@ -320,7 +205,7 @@ System({
     let session = menuSessions.get(quotedId);
     if (!session) {
         const quotedText = message.reply_message?.text || message.reply_message?.caption || "";
-        if (!quotedText.includes("reply with a number")) return;
+        if (!quotedText.toLowerCase().includes("reply with a number")) return;
         session = { categories: getCategorizedCommands().categories };
     }
 
@@ -339,6 +224,30 @@ System({
     const selected = categories[choice - 1];
     const cmds = byCategory.get(selected) || [];
     return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
+});
+
+System({
+    pattern: "help",
+    fromMe: isPrivate,
+    type: "support",
+    desc: "Show details for a specific command (.help menu)"
+}, async (message, match) => {
+    const query = (match || "").trim().toLowerCase();
+    if (!query) return message.reply(`_Usage: ${message.prefix}help <command>_\n_Example: ${message.prefix}help chess_`);
+    const found = plugins.commands.find((c) => {
+        if (!c.pattern || c.dontAddCommandList) return false;
+        const m = c.pattern.toString().match(/(\W*)([A-Za-züşiğ öç1234567890]*)/);
+        const name = m && m[2] ? m[2].trim().toLowerCase() : "";
+        return name === query || c.pattern.test(`${message.prefix}${query}`);
+    });
+    if (!found) return message.reply(`_Command "${query}" not found._`);
+    const cat = normalizeCategory(found.type);
+    return message.reply(
+        `📖 *Command:* ${message.prefix}${query}\n` +
+        `• *Category:* ${getCategoryIcon(cat)} ${cat}\n` +
+        `• *Description:* ${found.desc || "No description"}\n` +
+        `• *Group Only:* ${found.onlyGroup ? "Yes" : "No"}`
+    );
 });
 
 System({

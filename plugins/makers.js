@@ -148,3 +148,75 @@ System({
 
   return message.send(out, { quoted: message.data }, "image");
 });
+
+System({
+  pattern: "badge",
+  fromMe: isPrivate,
+  type: "converter",
+  desc: "Create a shields-style PNG badge (.badge Pivi | v5.0)",
+}, async (message, match) => {
+  const [left = "", right = ""] = (match || "").split("|").map((s) => s.trim());
+  if (!left || !right) return message.reply("_Usage: .badge Pivi | Online_");
+
+  const lw = Math.max(80, left.length * 14 + 32);
+  const rw = Math.max(80, right.length * 14 + 32);
+  const w = lw + rw;
+  const h = 56;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">` +
+    `<rect width="${lw}" height="${h}" rx="8" fill="#334155"/>` +
+    `<rect x="${lw - 6}" width="${rw + 6}" height="${h}" rx="8" fill="#10b981"/>` +
+    `<rect x="${lw - 6}" width="12" height="${h}" fill="#10b981"/>` +
+    `<text x="${lw / 2}" y="35" fill="#ffffff" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle">${escapeXml(left)}</text>` +
+    `<text x="${lw + rw / 2}" y="35" fill="#ffffff" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle">${escapeXml(right)}</text>` +
+    `</svg>`;
+
+  const buf = await sharp(Buffer.from(svg)).png().toBuffer();
+  return message.send(buf, { caption: `🏷️ *${left}: ${right}*` }, "image");
+});
+
+const FONT_5X5 = {
+  A: [" ▄▀▄ ","█▄▄▄█","█   █","█   █","▀   ▀"],
+  B: ["█▀▀▄ ","█▄▄▀ ","█▀▀▄ ","█  █ ","▀▀▀  "],
+  C: [" ▄▀▀▀","█    ","█    ","█    "," ▀▀▀▀"],
+  D: ["█▀▀▄ ","█   █","█   █","█   █","▀▀▀  "],
+  E: ["█▀▀▀▀","█▄▄  ","█    ","█    ","▀▀▀▀▀"],
+  F: ["█▀▀▀▀","█▄▄  ","█    ","█    ","▀    "],
+  G: [" ▄▀▀▀","█    ","█ ▀██","█   █"," ▀▀▀ "],
+  H: ["█   █","█▄▄▄█","█   █","█   █","▀   ▀"],
+  I: ["▀▀█▀▀","  █  ","  █  ","  █  ","▄▄█▄▄"],
+  J: ["  ▀▀█","    █","    █","█   █"," ▀▀▀ "],
+  K: ["█  ▄▀","█▄▀  ","█ ▀▄ ","█   █","▀   ▀"],
+  L: ["█    ","█    ","█    ","█    ","▀▀▀▀▀"],
+  M: ["█▄ ▄█","█ █ █","█   █","█   █","▀   ▀"],
+  N: ["█▄  █","█▀▄ █","█  ▀█","█   █","▀   ▀"],
+  O: [" ▄▀▄ ","█   █","█   █","█   █"," ▀▄▀ "],
+  P: ["█▀▀▄ ","█▄▄▀ ","█    ","█    ","▀    "],
+  Q: [" ▄▀▄ ","█   █","█ ▀ █","█  ▀▄"," ▀▄▀ "],
+  R: ["█▀▀▄ ","█▄▄▀ ","█ ▀▄ ","█   █","▀   ▀"],
+  S: [" ▄▀▀▀","▀▄▄  ","   ▀▄","    █","▀▀▀▀ "],
+  T: ["▀▀▀▀▀","  █  ","  █  ","  █  ","  ▀  "],
+  U: ["█   █","█   █","█   █","█   █"," ▀▀▀ "],
+  V: ["█   █","█   █","█   █"," ▀▄▀ ","  ▀  "],
+  W: ["█   █","█   █","█ █ █","█▄▀▄█","▀   ▀"],
+  X: ["█   █"," ▀▄▀ ","  █  "," ▄▀▄ ","█   █"],
+  Y: ["█   █"," ▀▄▀ ","  █  ","  █  ","  ▀  "],
+  Z: ["▀▀▀▀█","  ▄▀ "," ▄▀  ","▄▀   ","▀▀▀▀▀"],
+  " ": ["     ","     ","     ","     ","     "]
+};
+
+System({
+  pattern: "ascii",
+  fromMe: isPrivate,
+  type: "converter",
+  desc: "Convert short text into block ASCII art",
+}, async (message, match) => {
+  const text = (match || "").trim().toUpperCase().slice(0, 10);
+  if (!text) return message.reply("_Usage: .ascii PIVI_");
+  const rows = ["", "", "", "", ""];
+  for (const ch of text) {
+    const glyph = FONT_5X5[ch] || FONT_5X5[" "];
+    for (let r = 0; r < 5; r++) rows[r] += glyph[r] + " ";
+  }
+  return message.reply("```\n" + rows.join("\n") + "\n```");
+});

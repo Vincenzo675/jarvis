@@ -167,3 +167,187 @@ System({
   const fb = FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)];
   return message.reply(`💬 _"${fb.q}"_\n\n— *${fb.a}*`);
 });
+
+System({
+  pattern: "crypto",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Check live crypto price (.crypto bitcoin)",
+}, async (message, match) => {
+  const coin = (match || "bitcoin").trim().toLowerCase();
+  try {
+    const { data } = await axios.get("https://api.coingecko.com/api/v3/simple/price", {
+      params: { ids: coin, vs_currencies: "usd", include_24hr_change: "true" },
+      timeout: 8000,
+    });
+    const info = data?.[coin];
+    if (!info) return message.reply(`_Coin "${coin}" not found. Try full name like \`bitcoin\`, \`ethereum\`, \`solana\`._`);
+    const chg = info.usd_24h_change?.toFixed(2) ?? "0.00";
+    return message.reply(`🪙 *${coin.toUpperCase()}*\n• *Price:* $${info.usd.toLocaleString()} USD\n• *24h Change:* ${Number(chg) >= 0 ? "📈" : "📉"} ${chg}%`);
+  } catch (_) {
+    return message.reply("_Failed to fetch crypto price._");
+  }
+});
+
+System({
+  pattern: "recipe",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Search global food recipes (.recipe pasta)",
+}, async (message, match) => {
+  const dish = (match || "").trim();
+  if (!dish) return message.reply("_Usage: .recipe carbonara_");
+  try {
+    const { data } = await axios.get("https://www.themealdb.com/api/json/v1/1/search.php", {
+      params: { s: dish },
+      timeout: 8000,
+    });
+    const meal = data?.meals?.[0];
+    if (!meal) return message.reply(`_No recipe found for "${dish}"._`);
+    const cap = `🍽️ *${meal.strMeal}* (${meal.strCategory} • ${meal.strArea})\n\n${(meal.strInstructions || "").slice(0, 1200)}`;
+    if (meal.strMealThumb) return message.sendFromUrl(meal.strMealThumb, { caption: cap });
+    return message.reply(cap);
+  } catch (_) {
+    return message.reply(`_Failed to search recipe for "${dish}"._`);
+  }
+});
+
+System({
+  pattern: "space",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "See who is currently in space",
+}, async (message) => {
+  try {
+    const { data } = await axios.get("http://api.open-notify.org/astros.json", { timeout: 8000 });
+    const list = (data.people || []).map((p) => `• *${p.name}* (${p.craft})`).join("\n");
+    return message.reply(`🚀 *People in Space (${data.number || 0}):*\n\n${list}`);
+  } catch (_) {
+    return message.reply("_Could not fetch astronaut data._");
+  }
+});
+
+System({
+  pattern: "iss",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Get current International Space Station location",
+}, async (message) => {
+  try {
+    const { data } = await axios.get("http://api.open-notify.org/iss-now.json", { timeout: 8000 });
+    const pos = data.iss_position;
+    return message.reply(`🛰️ *ISS Current Position:*\n• *Latitude:* ${pos.latitude}\n• *Longitude:* ${pos.longitude}`);
+  } catch (_) {
+    return message.reply("_Could not fetch ISS location._");
+  }
+});
+
+System({
+  pattern: "pokedex",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Look up Pokémon stats and abilities (.pokedex pikachu)",
+}, async (message, match) => {
+  const name = (match || "").trim().toLowerCase();
+  if (!name) return message.reply("_Usage: .pokedex pikachu_");
+  try {
+    const { data } = await axios.get(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(name)}`, { timeout: 8000 });
+    const types = (data.types || []).map((t) => t.type.name).join(", ");
+    const abilities = (data.abilities || []).map((a) => a.ability.name).join(", ");
+    const stats = (data.stats || []).map((s) => `${s.stat.name}: ${s.base_stat}`).join(" | ");
+    const cap =
+      `⚡ *Pokédex: ${data.name.toUpperCase()} (#${data.id})*\n\n` +
+      `• *Type:* ${types}\n` +
+      `• *Height / Weight:* ${data.height / 10}m / ${data.weight / 10}kg\n` +
+      `• *Abilities:* ${abilities}\n` +
+      `• *Stats:* ${stats}`;
+    const img = data.sprites?.other?.["official-artwork"]?.front_default || data.sprites?.front_default;
+    if (img) return message.sendFromUrl(img, { caption: cap });
+    return message.reply(cap);
+  } catch (_) {
+    return message.reply(`_Pokémon "${name}" not found._`);
+  }
+});
+
+System({
+  pattern: "reddit",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Get top SFW posts from a subreddit (.reddit programming)",
+}, async (message, match) => {
+  const sub = (match || "").trim().replace(/^r\//i, "");
+  if (!sub) return message.reply("_Usage: .reddit programming_");
+  try {
+    const { data } = await axios.get(`https://www.reddit.com/r/${encodeURIComponent(sub)}/hot.json?limit=8`, {
+      headers: { "User-Agent": "PiviBot/1.0" },
+      timeout: 8000,
+    });
+    const posts = (data?.data?.children || [])
+      .map((c) => c.data)
+      .filter((p) => p && !p.over_18 && !p.stickied)
+      .slice(0, 5);
+    if (!posts.length) return message.reply(`_No SFW posts found in r/${sub}._`);
+    const lines = posts.map((p, i) => `*${i + 1}.* ${p.title}\n   👍 ${p.ups} | 💬 ${p.num_comments}\n   https://redd.it/${p.id}`);
+    return message.reply(`👽 *r/${sub} — Top Posts*\n\n${lines.join("\n\n")}`);
+  } catch (_) {
+    return message.reply(`_Subreddit r/${sub} not found._`);
+  }
+});
+
+System({
+  pattern: "(hn|hackernews)",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Get top 5 Hacker News tech stories",
+}, async (message) => {
+  try {
+    const { data: ids } = await axios.get("https://hacker-news.firebaseio.com/v0/topstories.json", { timeout: 8000 });
+    const top5 = await Promise.all(
+      (ids || []).slice(0, 5).map((id) =>
+        axios.get(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { timeout: 6000 }).then((r) => r.data)
+      )
+    );
+    const lines = top5.filter(Boolean).map((s, i) => `*${i + 1}.* ${s.title}\n   ⬆️ ${s.score || 0} | 💬 ${s.descendants || 0}\n   ${s.url || `https://news.ycombinator.com/item?id=${s.id}`}`);
+    return message.reply(`🟧 *Hacker News — Top 5*\n\n${lines.join("\n\n")}`);
+  } catch (_) {
+    return message.reply("_Failed to fetch Hacker News stories._");
+  }
+});
+
+System({
+  pattern: "spacex",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Get next SpaceX launch details",
+}, async (message) => {
+  try {
+    const { data } = await axios.get("https://api.spacexdata.com/v5/launches/next", { timeout: 8000 });
+    return message.reply(
+      `🚀 *Next SpaceX Launch:*\n\n` +
+      `• *Mission:* ${data.name || "N/A"}\n` +
+      `• *Flight #:* ${data.flight_number || "N/A"}\n` +
+      `• *Date (UTC):* ${data.date_utc || "TBD"}\n` +
+      `• *Details:* ${data.details || "No details available yet."}`
+    );
+  } catch (_) {
+    return message.reply("_Could not fetch SpaceX launch data._");
+  }
+});
+
+System({
+  pattern: "(quake|earthquake)",
+  fromMe: isPrivate,
+  type: "search",
+  desc: "Get latest global M4.5+ earthquakes (USGS)",
+}, async (message) => {
+  try {
+    const { data } = await axios.get("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", { timeout: 8000 });
+    const list = (data.features || []).slice(0, 5).map((f, i) => {
+      const p = f.properties;
+      return `*${i + 1}.* M${p.mag} — ${p.place}\n   🕒 ${new Date(p.time).toUTCString()}`;
+    });
+    return message.reply(`🌍 *Latest M4.5+ Earthquakes:*\n\n${list.join("\n\n") || "None in the last 24h."}`);
+  } catch (_) {
+    return message.reply("_Could not fetch USGS earthquake data._");
+  }
+});
