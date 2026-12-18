@@ -115,15 +115,19 @@ System({
     on: "text",
     fromMe: isPrivate,
     dontAddCommandList: true
-}, async (message) => {
-    const quotedId = message.reply_message?.id;
+}, async (message, match) => {
+    const quotedId = message.reply_message?.id || message.reply_message?.key?.id;
     if (!quotedId) return;
 
-    const session = menuSessions.get(quotedId);
-    if (!session) return;
-
-    const raw = (message.text || "").trim();
+    const raw = (message.body || match || message.text || "").trim();
     if (!/^\d+$/.test(raw)) return;
+
+    let session = menuSessions.get(quotedId);
+    if (!session) {
+        const quotedText = message.reply_message?.text || message.reply_message?.caption || "";
+        if (!quotedText.includes("Reply to this message with a number:")) return;
+        session = { categories: getCategorizedCommands().categories };
+    }
 
     const choice = Number(raw);
     const { categories } = session;

@@ -1,10 +1,7 @@
 const generalOptions = {
   ALLWAYS_ONLINE: "Always online",
   AUTO_DL: "Auto downloader",
-  AUTO_REACTION: "Auto reaction",
   AUTO_UPDATE: "Auto update",
-  CHANNEL_REACTION: "Channel reaction",
-  CMD_REACTION: "Command reaction",
   DISABLE_GRP: "Disable bot in groups",
   DISABLE_PM: "Disable bot in private chats",
   ERROR_MSG: "Error messages",
@@ -19,7 +16,6 @@ const generalOptions = {
 
 
 const statusOptions = {
-  STATUS_REACTION: "Status reaction",
   STATUS_REPLY: "Status reply",
 };
 
