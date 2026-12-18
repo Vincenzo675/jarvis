@@ -104,12 +104,12 @@ System({
 });
   
   System({
-      pattern: 'tts',
+      pattern: 'tts1',
       fromMe: isPrivate,
       desc: 'It converts text to sound.',
       type: 'converter'
   }, async (message, match) => {
-      if (!(match || message.reply_message.text)) return await message.reply('_Need Text!_\n_Example: tts Hello_\n_tts Hello {en}_');
+      if (!(match || message.reply_message.text)) return await message.reply('_Need Text!_\n_Example: tts1 Hello_\n_tts1 Hello {en}_');
       let LANG = config.LANG.toLowerCase();
       const lang = match.match("\\{([a-z]+)\\}");
       if (lang) {

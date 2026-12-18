@@ -23,18 +23,17 @@ async function getElevenLabsVoices() {
   }
 }
 
+const LAURA_FALLBACK_VOICE_ID = "FGY2WhTYpPnrIDTdsKH5";
+
 async function elevenlabs(match) {
   try {
     if (!ELEVENLABS || !match) return false;
 
-    const parts = match.split(/[|,;]/);
-    const text = parts[0]?.trim();
-    const voiceKey = parts[1]?.toLowerCase().trim() || "adam";
+    const text = match.trim();
     if (!text) return false;
 
     const voices = await getElevenLabsVoices();
-    const voiceId = voices[voiceKey] || (voiceKey.length > 15 ? parts[1].trim() : null);
-    if (!voiceId) return false;
+    const voiceId = voices["laura"] || LAURA_FALLBACK_VOICE_ID;
 
     const response = await axios({
       method: "POST",

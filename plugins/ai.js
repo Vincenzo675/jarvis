@@ -10,7 +10,7 @@ Pivi - Vince
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
 const { System, isPrivate, chatgpt, gemini } = require("../lib/");
-const { elevenlabs, getElevenLabsVoices } = require("./client/");
+const { elevenlabs } = require("./client/");
 
 System({
     pattern: "chatgpt",
@@ -39,18 +39,13 @@ System({
 });
 
 System({
-  pattern: "aitts",
+  pattern: "tts",
   fromMe: isPrivate,
-  desc: "generate ai voices",
+  desc: "generate ai voice",
   type: "ai"
 }, async (message, match) => {
-  if (match === "list") {
-    const names = Object.keys(await getElevenLabsVoices());
-    if (!names.length) return await message.send("_*no voices found, check your api key*_");
-    const list = names.map((name, i) => ` ${i + 1} _${name}_`).join("\n");
-    return await message.send(` *List of Aitts*\n\n${list}\n`);
-  };
-  if (!match) return await message.send(`*_need voice id and text_*\n_example_\n\n_*aitts* hey vroh its a test,adam_\n_*aitts list*_`);
+  match = match || message.reply_message?.text;
+  if (!match) return await message.send("*_need text_*\n_example: .tts hello_");
   const stream = await elevenlabs(match);
   if (!stream) return await message.send(`_*please upgrade your api key*_\n_get key from http://docs.elevenlabs.io/api-reference/quick-start/introduction_\n_example_\n\nsetvar ELEVENLABS: your key\n_or update your config.js manually_`);
   return await message.send({ stream }, { mimetype: "audio/mpeg" }, "audio");
