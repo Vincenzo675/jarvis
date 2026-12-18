@@ -120,12 +120,6 @@ function buildHeader(message) {
 │ • *Node:* ${process.version.toUpperCase()}
 │ • *Uptime:* ${clockString(uptime())}
 │ • *Version:* v${version}
-╰────
-
-╭─「 *\`I N F O  C M D\`* 」
-│ • *${totalCmds}* Commands
-│ • *Ⓖ* = Group Only
-│ • *Ⓞ* = Owner Only
 ╰────`;
 }
 
@@ -171,20 +165,75 @@ function buildCategoryListText(message, categories, byCategory) {
 
 async function sendMenuList(message) {
     const { categories, byCategory } = getCategorizedCommands();
-    const menu = buildCategoryListText(message, categories, byCategory);
-    const url = config.BOT_INFO.split(';')[2] || "";
-    const cleanUrl = url.replace(/&gif/g, '');
-    const isGif = url.includes('&gif');
+    const rows = categories.map((cat, i) => ({
+        header: "",
+        title: `${String(i + 1).padStart(2, "0")}. ${getCategoryIcon(cat)} ${cat.toUpperCase()} MENU`,
+        description: `${byCategory.get(cat).length} commands`,
+        id: `menu:${cat}`
+    }));
+    rows.push({
+        header: "",
+        title: "00. 📜 ALL COMMANDS",
+        description: "Show every command in all categories",
+        id: "menu:all"
+    });
 
-    let sent;
-    if (isUrl(cleanUrl)) {
-        const options = isGif ? { gifPlayback: true, caption: menu } : { caption: menu };
-        sent = await message.sendFromUrl(cleanUrl, options);
-    } else {
-        sent = await message.send(menu);
+    try {
+        const interactiveMessage = {
+            body: { text: "╭─「 *`M E N U  L I S T`* 」\n│ • Tap below and select a category\n╰────" },
+            footer: { text: "Pivi • Select 1 menu" },
+            header: { hasMediaAttachment: false },
+            nativeFlowMessage: {
+                buttons: [
+                    {
+                        name: "single_select",
+                        buttonParamsJson: JSON.stringify({
+                            title: "📋 Select Category",
+                            sections: [{ title: "Menu Categories", rows }]
+                        })
+                    }
+                ],
+                messageParamsJson: "",
+            },
+        };
+
+        const messageContent = proto.Message.fromObject({
+            viewOnceMessage: {
+                message: {
+                    messageContextInfo: {
+                        deviceListMetadata: {},
+                        deviceListMetadataVersion: 2,
+                    },
+                    interactiveMessage,
+                },
+            },
+        });
+
+        const msgs = await generateWAMessageFromContent(message.jid, messageContent, {
+            quoted: message.data,
+        });
+
+        await message.client.relayMessage(message.jid, msgs.message, {
+            messageId: msgs.key.id,
+        });
+        saveMenuSession(msgs, categories);
+        return msgs;
+    } catch (_) {
+        const menu = buildCategoryListText(message, categories, byCategory);
+        const url = config.BOT_INFO.split(';')[2] || "";
+        const cleanUrl = url.replace(/&gif/g, '');
+        const isGif = url.includes('&gif');
+
+        let sent;
+        if (isUrl(cleanUrl)) {
+            const options = isGif ? { gifPlayback: true, caption: menu } : { caption: menu };
+            sent = await message.sendFromUrl(cleanUrl, options);
+        } else {
+            sent = await message.send(menu);
+        }
+        saveMenuSession(sent, categories);
+        return sent;
     }
-    saveMenuSession(sent, categories);
-    return sent;
 }
 
 System({
