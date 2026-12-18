@@ -144,14 +144,25 @@ System({
     });
     menu += `│  *00.* 📜 All Commands\n│\n╰─────────────────────────╯\n_💡 Reply with a number to open a menu_`;
 
+    const menuContextInfo = {
+        forwardingScore: 1,
+        isForwarded: true,
+        forwardedNewsletterMessageInfo: {
+            newsletterJid: "120363197401188542@newsletter",
+            newsletterName: "ᴘɪᴠɪ"
+        }
+    };
+
     let url = config.BOT_INFO.split(';')[2] || "";
     let sent;
     if (isUrl(url)) {
-        const options = config.BOT_INFO.includes('&gif') ? { gifPlayback: true, caption: menu } : { caption: menu };
+        const options = config.BOT_INFO.includes('&gif')
+            ? { gifPlayback: true, caption: menu, contextInfo: menuContextInfo }
+            : { caption: menu, contextInfo: menuContextInfo };
         url = url.replace(/&gif/g, '');
         sent = await message.sendFromUrl(url, options);
     } else {
-        sent = await message.send(menu);
+        sent = await message.send(menu, { contextInfo: menuContextInfo });
     }
     saveMenuSession(sent, categories);
     return sent;
