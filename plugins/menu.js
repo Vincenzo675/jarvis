@@ -10,21 +10,20 @@ Pivi - Vince
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
 const plugins = require("../lib/system");
-const { System, isPrivate, config, sendButtonCta, createCtaButton } = require("../lib");
+const { System, isPrivate, config } = require("../lib");
 const os = require("os");
 const { uptime } = os;
 const { version } = require('../package.json');
 const { isUrl, clockString } = require('./client/');
 
 const menuSessions = new Map();
+const sentBotIds = new Set();
 const MAX_MENU_SESSIONS = 100;
 
 function normalizeCategory(type) {
     const t = (type || "misc").toLowerCase();
     return t === "tool" ? "tools" : t;
 }
-
-const READ_MORE = String.fromCharCode(8206).repeat(4001);
 
 function cmdBadges(command) {
     let badges = "";
@@ -133,14 +132,26 @@ function formatCategoryBlock(cat, cmds, prefix = ".") {
     return block;
 }
 
-function saveMenuSession(sent, categories) {
-    const id = sent?.key?.id || sent?.id;
+function rememberBotMsg(sent) {
+    const item = Array.isArray(sent) ? sent[0] : sent;
+    const id = item?.key?.id || item?.id;
+    if (id) {
+        sentBotIds.add(id);
+        if (sentBotIds.size > MAX_MENU_SESSIONS * 3) {
+            sentBotIds.delete(sentBotIds.values().next().value);
+        }
+    }
+    return id;
+}
+
+function saveMenuSession(sent, categories, prefix = ".") {
+    const id = rememberBotMsg(sent);
     if (!id) return;
     if (menuSessions.size >= MAX_MENU_SESSIONS) {
         const oldestKey = menuSessions.keys().next().value;
         menuSessions.delete(oldestKey);
     }
-    menuSessions.set(id, { categories });
+    menuSessions.set(id, { categories, prefix: prefix || "." });
 }
 
 function formatFullMenu(message, categories, byCategory) {
@@ -155,13 +166,13 @@ function formatFullMenu(message, categories, byCategory) {
 
 function buildCategoryListText(message, categories, byCategory) {
     const prefix = message.prefix || ".";
-    let menu = `${buildHeader(message)}\n${READ_MORE}\n╭─「 *\`M E N U\`* 」\n`;
+    let menu = `${buildHeader(message)}\n\n╭─「 *\`M E N U\`* 」\n`;
     categories.forEach((cat, i) => {
         const num = String(i + 1).padStart(2, "0");
         const label = cat.charAt(0).toUpperCase() + cat.slice(1);
         menu += `│ • *${num}.* ${getCategoryIcon(cat)} ${label} _(${byCategory.get(cat).length})_\n`;
     });
-    menu += `│ • *00.* 📜 All Commands (${prefix}allmenu)\n╰────\n_💡 Reply with a number (e.g. 1) to open a menu_`;
+    menu += `│ • *00.* 📜 All Commands (${prefix}allmenu)\n╰────\n_💡 Reply to this message with a number (e.g. 1) to open a menu_`;
     return menu;
 }
 
@@ -169,175 +180,164 @@ async function sendClassicMenu(message) {
     const { categories, byCategory } = getCategorizedCommands();
     const menu = buildCategoryListText(message, categories, byCategory);
     const url = config.BOT_INFO.split(';')[2] || "";
-    const cleanUrl = url.replace(/&gif/g, '');
+    const cleanUrl = url.replace(/&gif/g, '').trim();
     const isGif = url.includes('&gif');
 
     let sent;
     if (isUrl(cleanUrl)) {
-        const options = isGif ? { gifPlayback: true, caption: menu } : { caption: menu };
-        sent = await message.sendFromUrl(cleanUrl, options);
+        try {
+            const options = isGif ? { gifPlayback: true, caption: menu } : { caption: menu };
+            sent = await message.sendFromUrl(cleanUrl, options);
+        } catch (_) {
+            sent = await message.send(menu);
+        }
     } else {
         sent = await message.send(menu);
     }
-    saveMenuSession(sent, categories);
+    saveMenuSession(sent, categories, message.prefix);
     return sent;
-}
-
-async function sendMenuList(message) {
-    const prefix = message.prefix || ".";
-    const { categories, byCategory } = getCategorizedCommands();
-
-    try {
-        const btn = createCtaButton()
-            .setBody("╭─「 *`M E N U  L I S T`* 」\n│ • Tap below and select a category\n╰────")
-            .setFooter("Pivi • Select 1 menu")
-            .addSelection("📋 Select Category")
-            .makeSections("Menu Categories");
-
-        categories.forEach((cat, i) => {
-            btn.makeRow(
-                "",
-                `${String(i + 1).padStart(2, "0")}. ${getCategoryIcon(cat)} ${cat.toUpperCase()} MENU`,
-                `${byCategory.get(cat).length} commands`,
-                `${prefix}menu ${cat}`
-            );
-        });
-        btn.makeRow("", "00. 📜 ALL COMMANDS", "Show every command in all categories", `${prefix}allmenu`);
-
-        const msgs = await btn.run(message.jid, message.client, message.data);
-        saveMenuSession(msgs, categories);
-        return msgs;
-    } catch (_) {
-        return await sendClassicMenu(message);
-    }
 }
 
 System({
     pattern: 'menulist',
     fromMe: isPrivate,
+    allowBot: true,
     dontAddCommandList: true
-}, async (message) => sendMenuList(message));
-
-System({
-    pattern: 'menupoll',
-    fromMe: isPrivate,
-    dontAddCommandList: true
-}, async (message) => {
-    const { categories, byCategory } = getCategorizedCommands();
-    const pollOptions = [
-        ...categories.map((cat, i) => ({ displayText: `${i + 1}. ${cat} (${byCategory.get(cat).length})`, id: `menu ${cat}` })),
-        { displayText: "0. all commands", id: "allmenu" }
-    ];
-    const chunks = [];
-    for (let i = 0; i < pollOptions.length; i += 12) chunks.push(pollOptions.slice(i, i + 12));
-    if (chunks.length > 1 && chunks[chunks.length - 1].length < 2) {
-        chunks[chunks.length - 1].unshift(chunks[chunks.length - 2].pop());
-    }
-    let lastSent;
-    for (let i = 0; i < chunks.length; i++) {
-        lastSent = await message.send(i === 0 ? `${buildHeader(message)}\n\n*Select a menu:*` : `*Select a menu (cont.):*`, {
-            values: chunks[i],
-            withPrefix: true,
-            participates: [message.sender]
-        }, "poll");
-    }
-    return lastSent;
-});
+}, async (message) => sendClassicMenu(message));
 
 System({
     pattern: 'allmenu',
     fromMe: isPrivate,
+    allowBot: true,
     dontAddCommandList: true
 }, async (message) => {
     const { categories, byCategory } = getCategorizedCommands();
-    return await message.reply(formatFullMenu(message, categories, byCategory));
+    const sent = await message.reply(formatFullMenu(message, categories, byCategory));
+    rememberBotMsg(sent);
+    return sent;
 });
 
 System({
     pattern: 'menu(?:$|\\s)',
     fromMe: isPrivate,
+    allowBot: true,
     dontAddCommandList: true
 }, async (message, match) => {
     const prefix = message.prefix || ".";
-    const filterType = match ? normalizeCategory(match.trim()) : null;
+    const rawArg = (match || "").trim();
+    const cleanNum = rawArg.replace(/\.$/, "");
+
+    if (/^\d{1,3}$/.test(cleanNum)) {
+        const choice = Number(cleanNum);
+        const { categories, byCategory } = getCategorizedCommands();
+        if (choice === 0) {
+            const sent = await message.reply(formatFullMenu(message, categories, byCategory));
+            rememberBotMsg(sent);
+            return sent;
+        }
+        if (choice >= 1 && choice <= categories.length) {
+            const selected = categories[choice - 1];
+            const sent = await message.reply(formatCategoryBlock(selected, byCategory.get(selected) || [], prefix));
+            rememberBotMsg(sent);
+            return sent;
+        }
+        return await message.reply(`_Please choose a number between 0 and ${categories.length}._`);
+    }
+
+    const filterType = rawArg ? normalizeCategory(rawArg) : null;
     if (filterType === "all") {
         const { categories, byCategory } = getCategorizedCommands();
-        return await message.reply(formatFullMenu(message, categories, byCategory));
+        const sent = await message.reply(formatFullMenu(message, categories, byCategory));
+        rememberBotMsg(sent);
+        return sent;
     }
-    if (filterType === "list") {
-        return await sendMenuList(message);
-    }
-    if (filterType === "classic" || filterType === "text") {
+    if (filterType === "list" || filterType === "classic" || filterType === "text") {
         return await sendClassicMenu(message);
     }
-
-    const { categories, byCategory } = getCategorizedCommands(filterType);
 
     if (filterType) {
+        const { categories, byCategory } = getCategorizedCommands(filterType);
         if (!categories.length) {
-            return await message.reply(`_No category found for "${match.trim()}"._`);
+            return await message.reply(`_No category found for "${rawArg}"._`);
         }
         const text = `${buildHeader(message)}\n\n${formatCategoryBlock(categories[0], byCategory.get(categories[0]), prefix)}`;
-        return await message.send(text);
+        const sent = await message.send(text);
+        rememberBotMsg(sent);
+        return sent;
     }
 
-    const mediaUrl = config.BOT_INFO.split(';')[2] || null;
-    try {
-        const msgs = await sendButtonCta(message, [[
-            buildHeader(message),
-            "Pivi • Select an option below",
-            isUrl(mediaUrl?.replace(/&gif/g, '')) ? mediaUrl : null,
-            [
-                ["📋 Show Menu", `${prefix}menulist`],
-                ["📜 All Commands", `${prefix}allmenu`]
-            ],
-            [],
-            [],
-            [],
-            message.data
-        ]], message.data, {
-            contextInfo: { mentionedJid: [message.sender] }
-        });
-        saveMenuSession(msgs, categories);
-        return msgs;
-    } catch (_) {
-        return await sendClassicMenu(message);
-    }
+    return await sendClassicMenu(message);
 });
 
 System({
     on: "text",
     fromMe: isPrivate,
+    allowBot: true,
     dontAddCommandList: true
 }, async (message, match) => {
-    const quotedId = message.reply_message?.id || message.reply_message?.key?.id;
+    if (sentBotIds.has(message.id)) return;
+
+    const contextInfo =
+        message.data?.message?.extendedTextMessage?.contextInfo ||
+        message.msg?.contextInfo ||
+        null;
+    const quotedId =
+        message.reply_message?.id ||
+        message.reply_message?.key?.id ||
+        contextInfo?.stanzaId;
     if (!quotedId) return;
 
-    const raw = (message.body || match || message.text || "").trim();
-    if (!/^\d+$/.test(raw)) return;
+    const raw = (message.body || match || message.text || "").trim().replace(/\.$/, "");
+    if (!/^\d{1,3}$/.test(raw)) return;
 
     let session = menuSessions.get(quotedId);
     if (!session) {
-        const quotedText = message.reply_message?.text || message.reply_message?.caption || "";
-        if (!quotedText.toLowerCase().includes("reply with a number")) return;
-        session = { categories: getCategorizedCommands().categories };
+        const qm = message.reply_message;
+        const rawQuoted = contextInfo?.quotedMessage;
+        const quotedText = String(
+            qm?.text ||
+            qm?.caption ||
+            qm?.msg?.caption ||
+            qm?.msg?.text ||
+            rawQuoted?.conversation ||
+            rawQuoted?.extendedTextMessage?.text ||
+            rawQuoted?.imageMessage?.caption ||
+            rawQuoted?.videoMessage?.caption ||
+            rawQuoted?.documentWithCaptionMessage?.message?.documentMessage?.caption ||
+            ""
+        ).toLowerCase();
+
+        const looksLikeMenu =
+            quotedText.includes("reply to this message with a number") ||
+            quotedText.includes("reply with a number") ||
+            (quotedText.includes("m e n u") && quotedText.includes("*01.*"));
+        if (!looksLikeMenu) return;
+
+        session = { categories: getCategorizedCommands().categories, prefix: message.prefix || "." };
     }
 
     const choice = Number(raw);
     const { categories } = session;
     const { byCategory } = getCategorizedCommands();
+    const prefix = message.prefix || session.prefix || ".";
 
     if (choice === 0) {
-        return await message.reply(formatFullMenu(message, categories, byCategory));
+        const sent = await message.reply(formatFullMenu(message, categories, byCategory));
+        rememberBotMsg(sent);
+        return sent;
     }
 
     if (choice < 1 || choice > categories.length) {
-        return await message.reply(`_Please reply with a number between 0 and ${categories.length}._`);
+        const sent = await message.reply(`_Please reply with a number between 0 and ${categories.length}._`);
+        rememberBotMsg(sent);
+        return sent;
     }
 
     const selected = categories[choice - 1];
     const cmds = byCategory.get(selected) || [];
-    return await message.reply(formatCategoryBlock(selected, cmds, message.prefix));
+    const sent = await message.reply(formatCategoryBlock(selected, cmds, prefix));
+    rememberBotMsg(sent);
+    return sent;
 });
 
 System({
