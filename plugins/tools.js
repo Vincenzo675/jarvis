@@ -47,11 +47,20 @@ const FACTS = [
   "Sharks existed before trees."
 ];
 
+const WMO_CODES = {
+  0: "☀️ Clear sky", 1: "🌤️ Mainly clear", 2: "⛅ Partly cloudy", 3: "☁️ Overcast",
+  45: "🌫️ Fog", 48: "🌫️ Rime fog", 51: "🌦️ Light drizzle", 53: "🌦️ Drizzle", 55: "🌧️ Heavy drizzle",
+  61: "🌧️ Light rain", 63: "🌧️ Rain", 65: "🌧️ Heavy rain",
+  71: "❄️ Light snow", 73: "❄️ Snow", 75: "❄️ Heavy snow",
+  80: "🌦️ Rain showers", 81: "🌧️ Moderate showers", 82: "⛈️ Violent showers",
+  95: "⛈️ Thunderstorm", 96: "⛈️ Thunderstorm + hail", 99: "⛈️ Heavy hailstorm",
+};
+
 System({
   pattern: "weather",
   fromMe: isPrivate,
   type: "tools",
-  desc: "Get current weather for a city",
+  desc: "Get current weather and forecast for a city",
 }, async (message, match) => {
   const city = (match || message.reply_message?.text || "").trim();
   if (!city) return message.reply("_Please provide a city name._\n_Example: .weather London_");
@@ -67,19 +76,28 @@ System({
       params: {
         latitude: loc.latitude,
         longitude: loc.longitude,
-        current: "temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m",
+        current: "temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,weather_code",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min",
+        timezone: "auto",
+        forecast_days: 3,
       },
       timeout: 8000,
     });
     const c = w.data?.current;
     if (!c) return message.reply("_Could not fetch weather data._");
+    const cond = WMO_CODES[c.weather_code] || "🌤️ Weather";
+    const daily = w.data?.daily;
+    const forecast = Array.isArray(daily?.time)
+      ? daily.time.map((d, i) => `• ${d}: ${WMO_CODES[daily.weather_code?.[i]] || ""} (${daily.temperature_2m_min?.[i]}°C – ${daily.temperature_2m_max?.[i]}°C)`).join("\n")
+      : "";
 
     return message.reply(
       `🌤️ *Weather in ${loc.name}, ${loc.country || ""}*\n\n` +
-      `🌡️ *Temperature:* ${c.temperature_2m}°C\n` +
-      `🤒 *Feels Like:* ${c.apparent_temperature}°C\n` +
+      `• *Condition:* ${cond}\n` +
+      `🌡️ *Temperature:* ${c.temperature_2m}°C (Feels like ${c.apparent_temperature}°C)\n` +
       `💧 *Humidity:* ${c.relative_humidity_2m}%\n` +
-      `💨 *Wind:* ${c.wind_speed_10m} km/h`
+      `💨 *Wind:* ${c.wind_speed_10m} km/h` +
+      (forecast ? `\n\n📅 *Forecast:*\n${forecast}` : "")
     );
   } catch (_) {
     return message.reply("_Failed to fetch weather. Please try again later._");
@@ -116,15 +134,17 @@ System({
   desc: "Encode or decode Base64 (.base64 encode/decode text)",
 }, async (message, match) => {
   const raw = (match || "").trim();
-  const [mode, ...rest] = raw.split(/\s+/);
-  const text = rest.join(" ") || message.reply_message?.text || "";
-  if (!mode || !["encode", "decode"].includes(mode.toLowerCase()) || !text) {
-    return message.reply("_Usage: .base64 encode <text> or .base64 decode <text>_");
+  const [first = "", ...rest] = raw.split(/\s+/);
+  const isMode = /^(enc(ode)?|dec(ode)?)$/i.test(first);
+  const mode = isMode ? first.toLowerCase() : "encode";
+  const text = (isMode ? rest.join(" ") : raw) || message.reply_message?.text || "";
+  if (!text) return message.reply("_Usage: .base64 encode <text> or .base64 decode <text>_");
+  if (mode.startsWith("dec")) {
+    const clean = text.replace(/\s+/g, "");
+    if (!/^[A-Za-z0-9+/=_-]+$/.test(clean)) return message.reply("_Invalid Base64 string._");
+    return message.reply(Buffer.from(clean, "base64").toString("utf8"));
   }
-  if (mode.toLowerCase() === "encode") {
-    return message.reply(Buffer.from(text, "utf8").toString("base64"));
-  }
-  return message.reply(Buffer.from(text, "base64").toString("utf8"));
+  return message.reply(Buffer.from(text, "utf8").toString("base64"));
 });
 
 System({
@@ -157,12 +177,12 @@ System({
   desc: "Encode or decode Morse code (.morse encode/decode text)",
 }, async (message, match) => {
   const raw = (match || "").trim();
-  const [mode, ...rest] = raw.split(/\s+/);
-  const text = rest.join(" ") || message.reply_message?.text || "";
-  if (!mode || !["encode", "decode"].includes(mode.toLowerCase()) || !text) {
-    return message.reply("_Usage: .morse encode <text> or .morse decode <morse>_");
-  }
-  if (mode.toLowerCase() === "encode") {
+  const [first = "", ...rest] = raw.split(/\s+/);
+  const isMode = /^(enc(ode)?|dec(ode)?)$/i.test(first);
+  const mode = isMode ? first.toLowerCase() : (/^[.\-\s/]+$/.test(raw) ? "decode" : "encode");
+  const text = (isMode ? rest.join(" ") : raw) || message.reply_message?.text || "";
+  if (!text) return message.reply("_Usage: .morse encode <text> or .morse decode <morse>_");
+  if (mode.startsWith("enc")) {
     return message.reply(text.toUpperCase().split("").map((c) => MORSE_MAP[c] || c).join(" "));
   }
   return message.reply(text.split(" ").map((code) => MORSE_REV[code] || "").join(""));
@@ -308,12 +328,20 @@ System({
 }, async (message, match) => {
   const url = (match || message.reply_message?.text || "").trim();
   if (!/^https?:\/\//i.test(url)) return message.reply("_Provide a valid URL starting with http:// or https://_");
-  try {
-    const { data } = await axios.get(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(url)}`, { timeout: 8000 });
-    return message.reply(`🔗 *Short URL:*\n${data}`);
-  } catch (_) {
-    return message.reply("_Failed to shorten URL._");
+  const endpoints = [
+    `https://tinyurl.com/api-create.php?url=${encodeURIComponent(url)}`,
+    `https://is.gd/create.php?format=simple&url=${encodeURIComponent(url)}`,
+    `https://v.gd/create.php?format=simple&url=${encodeURIComponent(url)}`,
+  ];
+  for (const ep of endpoints) {
+    try {
+      const { data } = await axios.get(ep, { timeout: 6000 });
+      if (typeof data === "string" && /^https?:\/\//i.test(data.trim())) {
+        return message.reply(`🔗 *Short URL:*\n${data.trim()}`);
+      }
+    } catch (_) {}
   }
+  return message.reply("_Failed to shorten URL._");
 });
 
 System({

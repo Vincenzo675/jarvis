@@ -40,7 +40,20 @@ System({
       `• *Link:* https://www.npmjs.com/package/${data.name}`
     );
   } catch (_) {
-    return message.reply(`_Package "${pkg}" not found on npm._`);
+    try {
+      const { data } = await axios.get("https://registry.npmjs.org/-/v1/search", {
+        params: { text: pkg, size: 5 },
+        timeout: 8000,
+      });
+      const objs = data?.objects || [];
+      if (!objs.length) return message.reply(`_Package "${pkg}" not found on npm._`);
+      const lines = objs.map(({ package: p }, i) =>
+        `*${i + 1}.* *${p.name}* (v${p.version})\n${(p.description || "").slice(0, 100)}\n🔗 ${p.links?.npm || `https://www.npmjs.com/package/${p.name}`}`
+      ).join("\n\n");
+      return message.reply(`📦 *npm Search: ${pkg}*\n\n${lines}`);
+    } catch (_) {
+      return message.reply(`_Package "${pkg}" not found on npm._`);
+    }
   }
 });
 
@@ -50,11 +63,18 @@ System({
   type: "search",
   desc: "Look up a GitHub user or repo (.github user or user/repo)",
 }, async (message, match) => {
-  const target = (match || "").trim();
+  let target = (match || "").trim();
   if (!target) return message.reply("_Usage: .github torvalds or .github owner/repo_");
+  const urlMatch = target.match(/github\.com\/([^/\s]+)(?:\/([^/\s#?]+))?/i);
+  if (urlMatch) {
+    target = urlMatch[2] ? `${urlMatch[1]}/${urlMatch[2].replace(/\.git$/, "")}` : urlMatch[1];
+  }
+  const headers = { "User-Agent": "PiviBot/1.0" };
   try {
     if (target.includes("/")) {
-      const { data } = await axios.get(`https://api.github.com/repos/${target}`, { timeout: 8000 });
+      const [owner, repo] = target.split("/");
+      const cleanRepo = (repo || "").replace(/\.git$/, "");
+      const { data } = await axios.get(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(cleanRepo)}`, { headers, timeout: 8000 });
       return message.reply(
         `🐙 *GitHub Repo: ${data.full_name}*\n\n` +
         `• *Description:* ${data.description || "N/A"}\n` +
@@ -64,7 +84,7 @@ System({
         `• *URL:* ${data.html_url}`
       );
     }
-    const { data } = await axios.get(`https://api.github.com/users/${encodeURIComponent(target)}`, { timeout: 8000 });
+    const { data } = await axios.get(`https://api.github.com/users/${encodeURIComponent(target.replace(/^@/, ""))}`, { headers, timeout: 8000 });
     return message.reply(
       `🐙 *GitHub User: ${data.login}*\n\n` +
       `• *Name:* ${data.name || "N/A"}\n` +

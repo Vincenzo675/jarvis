@@ -42,18 +42,22 @@ System({
 }, async (message, match) => {
     match = match || message.reply_message?.text;
     if (!match) return await message.reply('Give a YouTube video *Url* or *Query*');
-    const matchUrl = (await extractUrlsFromText(match))[0];
-    if (matchUrl && isUrl(matchUrl)) {
-        const { title, url } = await youtube(matchUrl, "video");
-        await message.reply(`_*downloading ${title}*_`);
-        return await message.send({ url }, { caption: '*made with 🤍*', quoted: message.data }, 'video');
-    } else {
-        const result = await yts(match);
-        if (!result?.length) return await message.reply("No YouTube videos found");
-        const data = await youtube(result[0].url, "video");
-        await message.reply(`_*downloading ${data.title}*_`);
-        return await message.send({ url: data.url }, { caption: '*made with 🤍*', quoted: message.data }, 'video');
-    };
+    try {
+      const matchUrl = (await extractUrlsFromText(match))?.[0];
+      if (matchUrl && isUrl(matchUrl)) {
+          const { title, url } = await youtube(matchUrl, "video");
+          await message.reply(`_*downloading ${title}*_`);
+          return await message.send({ url }, { caption: '*made with 🤍*', quoted: message.data }, 'video');
+      } else {
+          const result = await yts(match);
+          if (!result?.length) return await message.reply("No YouTube videos found");
+          const data = await youtube(result[0].url, "video");
+          await message.reply(`_*downloading ${data.title}*_`);
+          return await message.send({ url: data.url }, { caption: '*made with 🤍*', quoted: message.data }, 'video');
+      }
+    } catch (_) {
+      return await message.reply("_Failed to download YouTube video._");
+    }
 });
 
 System({
@@ -62,23 +66,27 @@ System({
       type: 'download',
       desc: 'YouTube audio downloader'
 }, async (message, match) => {
-      match = match || message.reply_message.text;
+      match = match || message.reply_message?.text;
       if (!match) return await message.reply('Give a YouTube video *Url* or *Query*');
-      const matchUrl = (await extractUrlsFromText(match))[0];
-      if (isUrl(matchUrl)) {
-          const { url } = await youtube(matchUrl);
-          const { title, author, thumbnail } = await YtInfo(matchUrl);
-          await message.reply("_*" + "downloading " + title + "*_");
-          const aud = await AddMp3Meta(await toAudio(await getBuffer(url)), await getBuffer(thumbnail), { title: title, body: author });
-          return await message.reply(aud, { mimetype: 'audio/mpeg' }, "audio");
-      } else {
-          const results = await yts(match);
-          if (!results?.length) return await message.reply("No YouTube videos found");
-          const { title, author, thumbnail, url } = results[0];
-          await message.reply("_*" + "downloading " + title + "*_");
-          const aud = await AddMp3Meta(await toAudio(await getBuffer((await youtube(url)).url)), await getBuffer(thumbnail), { title: title, body: author?.name || author || "Unknown" });
-          return await message.reply(aud, { mimetype: 'audio/mpeg' }, "audio");
-     }
+      try {
+        const matchUrl = (await extractUrlsFromText(match))?.[0];
+        if (matchUrl && isUrl(matchUrl)) {
+            const { url } = await youtube(matchUrl);
+            const { title, author, thumbnail } = await YtInfo(matchUrl);
+            await message.reply("_*" + "downloading " + title + "*_");
+            const aud = await AddMp3Meta(await toAudio(await getBuffer(url)), await getBuffer(thumbnail), { title: title, body: author });
+            return await message.reply(aud, { mimetype: 'audio/mpeg' }, "audio");
+        } else {
+            const results = await yts(match);
+            if (!results?.length) return await message.reply("No YouTube videos found");
+            const { title, author, thumbnail, url } = results[0];
+            await message.reply("_*" + "downloading " + title + "*_");
+            const aud = await AddMp3Meta(await toAudio(await getBuffer((await youtube(url)).url)), await getBuffer(thumbnail), { title: title, body: author?.name || author || "Unknown" });
+            return await message.reply(aud, { mimetype: 'audio/mpeg' }, "audio");
+        }
+      } catch (_) {
+        return await message.reply("_Failed to download YouTube audio._");
+      }
 });
 
 System({

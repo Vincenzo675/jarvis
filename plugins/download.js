@@ -18,19 +18,24 @@ System({
     type: "download",
 	desc: "download terabox file"
   }, async (msg, match) => {
-	match = (await extractUrlsFromText(match || msg.reply_message.text || ""))[0];
+	match = (await extractUrlsFromText(match || msg.reply_message?.text || ""))[0];
 	if (!match || !match.includes("tera")) return msg.reply("*Reply to Terabox url or provide a Terabox url*");
-	const { result } = await (await fetch(api + "download/terabox?url=" + encodeURIComponent(match))).json();
-	if (!result?.length) return msg.reply("*No files found in this Terabox link*");
-    for (const { filename, downloadUrl } of result) {
+	if (typeof global.api !== "string" || !global.api) return msg.reply("_Terabox download service is unavailable._");
+	try {
+	  const { result } = await (await fetch(global.api + "download/terabox?url=" + encodeURIComponent(match))).json();
+	  if (!result?.length) return msg.reply("*No files found in this Terabox link*");
+	  for (const { filename, downloadUrl } of result) {
 		const { body } = await fetch(downloadUrl);
 		await msg.reply({ stream: require('stream').Readable.fromWeb(body) }, {
 			fileName: filename,
 		    mimetype: lookupMime(filename),
 		    caption: '*Enjoy brother 🤍*'
 		}, 'document');
-	};
-	return msg;
+	  }
+	  return msg;
+	} catch (_) {
+	  return msg.reply("*Failed to download from Terabox.*");
+	}
 });
 
 System({
@@ -102,7 +107,7 @@ System({
     type: "download",
     desc: "Download Sticker From Telegram"
 }, async (message, match, client) => {
-    match = match || message.reply_message.text;
+    match = match || message.reply_message?.text;
     if (!match) return await message.reply("_Enter a tg sticker url_\nEg: https://t.me/addstickers/Vc_me_dance_pack_by_fStikBot");
     const packid = match.split("/addstickers/")[1];
     if (!packid) return await message.reply("_Invalid tg sticker url_");
@@ -161,12 +166,17 @@ System({
     type: 'download',
     desc: 'Download Facebook video'
 }, async (message, text) => {
-    var match = (await extractUrlsFromText(text || message.reply_message?.text))[0];
+    var match = (await extractUrlsFromText(text || message.reply_message?.text || ""))?.[0];
     if (!match) return await message.reply("*Need a Facebook public media link*\n_Example: .fb_\n*NOTE: ONLY VIDEO LINK*");
-    const { result } = await getJson(api + "download/facebook?url=" + match);
-    if (!result || (!result.hd && !result.sd)) return await message.reply("Could not fetch video. Please check the link.");
-    if (!message.isGroup) return await message.sendFromUrl(result.sd, { quoted: message.data });
-    await message.send("Choose Quality", { values: [{ displayText: "HD", id: `sendurl ${result.hd}` }, { displayText: "SD", id: `sendurl ${result.sd}` }], onlyOnce: true, withPrefix: true, participates: [message.sender] }, "poll");
+    if (typeof global.api !== "string" || !global.api) return await message.reply("_Facebook downloader service is unavailable._");
+    try {
+      const { result } = await getJson(global.api + "download/facebook?url=" + encodeURIComponent(match)) || {};
+      if (!result || (!result.hd && !result.sd)) return await message.reply("Could not fetch video. Please check the link.");
+      if (!message.isGroup) return await message.sendFromUrl(result.sd || result.hd, { quoted: message.data });
+      await message.send("Choose Quality", { values: [{ displayText: "HD", id: `sendurl ${result.hd || result.sd}` }, { displayText: "SD", id: `sendurl ${result.sd || result.hd}` }], onlyOnce: true, withPrefix: true, participates: [message.sender] }, "poll");
+    } catch (_) {
+      return await message.reply("_Could not fetch Facebook video._");
+    }
 });
 
 
@@ -209,18 +219,23 @@ System({
   type: "download",
   desc: "To download insta story",
 }, async (message, match) => {
-  match = match || message.reply_message.text;
+  match = match || message.reply_message?.text;
+  if (!match) return await message.reply("*Exᴀᴍᴘʟᴇ: .story username/link*");
   if (!isUrl(match)) {
-    const { media: result } = await getJson(IronMan("ironman/ig/story?user=" + match));
-    if (!result) return await message.reply("*Exᴀᴍᴘʟᴇ: .story username/link*");
-    if(result.length === 1) return await message.sendFromUrl(result[0], { caption: "*done ♥️*", quoted: message });
-    const options = result.map((u, index) => ({ displayText:`${index + 1}/${result.length}`, id: `sendurl ${u}` }));
-    if(message.isGroup) return await message.send("\n*Story downloader*\n", { values: options, withPrefix: true, participates: [message.sender] }, "poll");
-    for (const media of result) {
-      await message.sendFromUrl(media, { quoted: message.data });
+    try {
+      const { media: result } = await getJson(IronMan("ironman/ig/story?user=" + encodeURIComponent(match))) || {};
+      if (!result?.length) return await message.reply("*Exᴀᴍᴘʟᴇ: .story username/link*");
+      if (result.length === 1) return await message.sendFromUrl(result[0], { caption: "*done ♥️*", quoted: message });
+      const options = result.map((u, index) => ({ displayText:`${index + 1}/${result.length}`, id: `sendurl ${u}` }));
+      if (message.isGroup) return await message.send("\n*Story downloader*\n", { values: options, withPrefix: true, participates: [message.sender] }, "poll");
+      for (const media of result) {
+        await message.sendFromUrl(media, { quoted: message.data });
+      }
+      return await message.reply("*done ♥️*");
+    } catch (_) {
+      return await message.reply("_Could not fetch Instagram story._");
     }
-    return await message.reply("*done ♥️*");
-  };
+  }
   let url = (await extractUrlsFromText(match))[0];
   if (!url.includes("instagram.com")) return message.reply("_*Provide a valid Instagram story URL*_");
   if (isNeedResolve(url)) url = await resolveInstagramShare(url);
@@ -237,13 +252,25 @@ System ({
     desc: 'Repository Downloader',
     type: 'download',
 }, async (message, match) => {
-   match = match || message.reply_message.text;
-   if (!isUrl(match)) return await message.reply("*_Need A GitHub Repository Url_*")
-   let user = match.split("/")[3];
-   let repo = match.split("/")[4];
+   match = (match || message.reply_message?.text || "").trim();
+   const m = match.match(/(?:https|git)(?::\/\/|@)github\.com[/:]([^/:]+)\/([^/:\s#?]+?)(?:\.git)?(?:[/?#]|$)/i);
+   if (!m) return await message.reply("*_Need A GitHub Repository Url_*\n_Example: .gitdl https://github.com/owner/repo_");
+   const user = m[1];
+   const repo = m[2].replace(/\.git$/i, "");
    const msg = await message.send("_*Downloading 🪲*_", { quoted: message.data });
-   await message.reply({ url: `https://api.github.com/repos/${user}/${repo}/zipball` }, { fileName: repo , mimetype: "application/zip" }, "document");
-   return await msg.edit("_*downloaded 🍓*_");
+   try {
+     const zipUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/zipball`;
+     const head = await fetch(zipUrl, { method: "HEAD", headers: { "User-Agent": "PiviBot/1.0" } });
+     if (!head.ok) {
+       return await msg.edit(`_Repository ${user}/${repo} not found or inaccessible._`);
+     }
+     const disp = head.headers.get("content-disposition") || "";
+     const fileName = disp.match(/filename="?([^"]+)"?/i)?.[1] || `${repo}.zip`;
+     await message.reply({ url: zipUrl }, { fileName, mimetype: "application/zip" }, "document");
+     return await msg.edit("_*downloaded 🍓*_");
+   } catch (_) {
+     return await msg.edit("_Failed to download GitHub repository._");
+   }
 });
 
 System({
@@ -252,11 +279,17 @@ System({
     type: 'download',
     desc: 'Download Twitter video'
 }, async (message, match, m) => {
-    match = message.quoted && message.reply_message.text ? message.reply_message.text : match;
-    if (!match || !match.includes('x.com')) return await message.send("_Need a x(twitter) media url_");
-    const url = (await extractUrlsFromText(match))[0];
-    const fek = await getJson(IronMan(`ironman/dl/x?url=${encodeURIComponent(url)}`));
-    return await message.sendFromUrl(fek.download);
+    match = (message.quoted && message.reply_message?.text ? message.reply_message.text : match) || "";
+    if (!match || (!match.includes('x.com') && !match.includes('twitter.com'))) return await message.send("_Need an X/Twitter media url_");
+    const url = (await extractUrlsFromText(match))?.[0];
+    if (!url) return await message.send("_Invalid X/Twitter url_");
+    try {
+      const fek = await getJson(IronMan(`ironman/dl/x?url=${encodeURIComponent(url)}`));
+      if (!fek?.download) return await message.reply("_Could not fetch X/Twitter media._");
+      return await message.sendFromUrl(fek.download);
+    } catch (_) {
+      return await message.reply("_Could not fetch X/Twitter media._");
+    }
 });
 
 System({
@@ -265,23 +298,28 @@ System({
     type: 'download',
     desc: 'Download threads media',
 }, async (message, match) => {
-    match = message.quoted && message.reply_message.text ? message.reply_message.text : match;
+    match = (message.quoted && message.reply_message?.text ? message.reply_message.text : match) || "";
     if (!match || !match.includes('threads')) return await message.send("_Need a threads media url_");
-    const encodedUrl = encodeURIComponent((await extractUrlsFromText(match.trim()))[0]);
-    const media = await getJson(IronMan(`ironman/dl/threads?url=${encodedUrl}`));
-    if (Array.isArray(media.video) && media.video.length) {
-        for (const videoUrl of media.video) {
-            await message.reply({ url: videoUrl }, { caption: "*Download🤍*" }, "video");
-        }
-        return message;
+    const url = (await extractUrlsFromText(match.trim()))?.[0];
+    if (!url) return await message.send("_Invalid Threads url_");
+    try {
+      const media = await getJson(IronMan(`ironman/dl/threads?url=${encodeURIComponent(url)}`)) || {};
+      if (Array.isArray(media.video) && media.video.length) {
+          for (const videoUrl of media.video) {
+              await message.reply({ url: videoUrl }, { caption: "*Download🤍*" }, "video");
+          }
+          return message;
+      }
+      if (Array.isArray(media.image) && media.image.length) {
+          for (const imageUrl of media.image) {
+              await message.reply({ url: imageUrl }, { caption: "*Download🤍*" }, "image");
+          }
+          return message;
+      }
+      return await message.reply("_No media found in this Threads link._");
+    } catch (_) {
+      return await message.reply("_Could not fetch Threads media._");
     }
-    if (Array.isArray(media.image) && media.image.length) {
-        for (const imageUrl of media.image) {
-            await message.reply({ url: imageUrl }, { caption: "*Download🤍*" }, "image");
-        }
-        return message;
-    }
-    return message;
 });
 
 System({
@@ -290,11 +328,14 @@ System({
 	type: 'download',
 	desc: 'Download TikTok video or image'
 }, async (message, match, msg) => {
-  match = (await extractUrlsFromText(match || message.reply_message.text))[0];
-  if (!isUrl(match)) return message.reply("*Reply to TikTok URL or provide a TikTok URL*");
-  if (!match || !match.includes("tiktok")) return message.reply("*Reply to TikTok URL or provide a TikTok URL*");
-  const data = await tiktokDl(match);
-  return await sendTikTokResult(message, data);
+  match = (await extractUrlsFromText(match || message.reply_message?.text || ""))?.[0];
+  if (!isUrl(match) || !match.includes("tiktok")) return message.reply("*Reply to TikTok URL or provide a TikTok URL*");
+  try {
+    const data = await tiktokDl(match);
+    return await sendTikTokResult(message, data);
+  } catch (_) {
+    return message.reply("_Could not download TikTok media._");
+  }
 });
 
 System({
@@ -304,7 +345,7 @@ System({
     desc: 'Download url'
 }, async (message, text) => {
     let match = await extractUrlsFromText(text);
-    if (!match) return await message.reply("*need a url*");
+    if (!match || !match.length) return await message.reply("*need a url*");
     let data = { key: { fromMe: false, participant: "0@s.whatsapp.net", remoteJid: "status@broadcast", id: message.client.generateMessageId() }, message: { extendedTextMessage: { "text": "\n*Made With Love 🤍*" }}};
     for (const imageUrl of match) {
         if (imageUrl) await message.sendFromUrl(imageUrl, { caption: "*Done ✨*", quoted: data });
@@ -318,14 +359,17 @@ System({
     type: 'download',
     desc: 'snap downloader'
 }, async (message, match) => {
-    const url = (await extractUrlsFromText(match || message.reply_message.text))[0];
-    if (!url) return await message.reply('Please provide an SnapChat *url*'); 
-    if (!isUrl(url)) return await message.reply("Please provide a valid SnapChat *url*");
-    if (!url.includes("snapchat.com")) return await message.reply("*Please provide a valid snapchat url*");
-    const { result: data } = await getJson(api + "download/snapchat?url=" + url);
-    if (!data || data.length === 0) return await message.reply("*No content found at the provided URL*");
-    for (const imageUrl of data) {
-        if (imageUrl) await message.sendFromUrl(imageUrl.url, { quoted: message.data });
+    const url = (await extractUrlsFromText(match || message.reply_message?.text || ""))?.[0];
+    if (!url || !isUrl(url) || !url.includes("snapchat.com")) return await message.reply("*Please provide a valid Snapchat url*");
+    if (typeof global.api !== "string" || !global.api) return await message.reply("_Snapchat downloader service is unavailable._");
+    try {
+      const { result: data } = await getJson(global.api + "download/snapchat?url=" + encodeURIComponent(url)) || {};
+      if (!data || data.length === 0) return await message.reply("*No content found at the provided URL*");
+      for (const imageUrl of data) {
+          if (imageUrl?.url) await message.sendFromUrl(imageUrl.url, { quoted: message.data });
+      }
+      return await message.reply("*Done ✨*");
+    } catch (_) {
+      return await message.reply("_Could not fetch Snapchat media._");
     }
-    return await message.reply("*Done ✨*");
 });

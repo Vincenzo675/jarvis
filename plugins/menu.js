@@ -370,7 +370,7 @@ System({
     dontAddCommandList: true
 }, async (message, match) => {
     if (match === "cmd") return;
-    let menu = "\nمصنوع من🤍\n\n";
+    let menu = "\n🤍\n\n";
     let cmnd = plugins.commands.filter(command => !command.dontAddCommandList && command.pattern);
     cmnd = cmnd.map(command => ({
         cmd: command.pattern.toString().match(/(\W*)([A-Za-züşiğ öç1234567890]*)/)[2],

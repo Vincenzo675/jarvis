@@ -9,6 +9,7 @@ Pivi - Vince
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
+const axios = require("axios");
 const {
     gtts,
     isJid,
@@ -42,7 +43,28 @@ System({
   let url = (await extractUrlsFromText(match || message.reply_message?.text || ""))[0];
   if (!url) return await message.reply(`*Please provide a URL*`);
   if (!isUrl(url)) return await message.reply(`*Please provide a valid URL*`);
-  return await message.sendFromUrl(api + "tools/ssweb?q=" + encodeURIComponent(url), { caption: `*Screenshot of ${url}*` });
+  const candidates = [
+    ...(typeof global.api === "string" && global.api ? [global.api + "tools/ssweb?q=" + encodeURIComponent(url)] : []),
+    `https://image.thum.io/get/width/1280/crop/800/noanimate/${url}`,
+    `https://s0.wp.com/mshots/v1/${encodeURIComponent(url)}?w=1280`,
+  ];
+  for (const shotUrl of candidates) {
+    try {
+      const res = await axios.get(shotUrl, { responseType: "arraybuffer", timeout: 12000 });
+      if (res.status === 200 && res.data && String(res.headers?.["content-type"] || "").startsWith("image/")) {
+        return await message.send(Buffer.from(res.data), { caption: `*Screenshot of ${url}*` }, "image");
+      }
+    } catch (_) {}
+  }
+  try {
+    const ml = await axios.get("https://api.microlink.io", {
+      params: { url, screenshot: true, meta: false },
+      timeout: 12000,
+    });
+    const mlUrl = ml.data?.data?.screenshot?.url;
+    if (mlUrl) return await message.sendFromUrl(mlUrl, { caption: `*Screenshot of ${url}*` });
+  } catch (_) {}
+  return await message.reply("_Could not capture screenshot right now._");
 });
 
   System({
