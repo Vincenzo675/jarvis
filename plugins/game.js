@@ -147,8 +147,13 @@ System({
 }, async (m, match) => {
   const [a = "", b = ""] = (match || "").split("|").map((s) => s.trim());
   if (!a || !b) return m.reply("_Usage: .love Alex | Sam_");
-  const seed = [...(a + b).toLowerCase()].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const pct = seed % 101;
+  const n1 = a.toLowerCase();
+  const n2 = b.toLowerCase();
+  const isVincePreety =
+    (/\bvince\b/.test(n1) && /\bpreety\b/.test(n2)) ||
+    (/\bpreety\b/.test(n1) && /\bvince\b/.test(n2));
+  const seed = [...(n1 + n2)].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const pct = isVincePreety ? 100 : seed % 101;
   const bar = "❤️".repeat(Math.round(pct / 20)) + "🤍".repeat(5 - Math.round(pct / 20));
   return m.reply(`💘 *Compatibility*\n\n*${a}* + *${b}* = *${pct}%*\n${bar}`);
 });

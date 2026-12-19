@@ -1125,20 +1125,6 @@ System({
 });
 
 System({
-  pattern: "how",
-  fromMe: isPrivate,
-  type: "misc",
-  desc: "Fun percentage meter (.how cool Alex)",
-}, async (message, match) => {
-  const raw = (match || "").trim();
-  const [trait = "", ...rest] = raw.split(/\s+/);
-  if (!trait) return message.reply("_Usage: .how cool Alex_");
-  const target = rest.join(" ") || "You";
-  const pct = Math.floor(Math.random() * 101);
-  return message.reply(`📊 *${target}* is *${pct}%* ${trait}!`);
-});
-
-System({
   pattern: "whenwill",
   fromMe: isPrivate,
   type: "misc",

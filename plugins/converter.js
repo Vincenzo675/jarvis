@@ -11,6 +11,8 @@ Pivi - Vince
 
 const audioStore = new Map();
 const fs = require('fs');
+const axios = require('axios');
+const sharp = require('sharp');
 const ff = require('fluent-ffmpeg');
 const { fromBuffer } = require('file-type');
 const {
@@ -251,26 +253,194 @@ System({
   return await message.reply(result || "_failed to translate_");
 });
 
+const MAX_UPSCALE_DIM = 4096;
+
+async function validateImageBuffer(data) {
+    if (!Buffer.isBuffer(data) || !data.length) return null;
+    try {
+        const meta = await sharp(data, { animated: false }).metadata();
+        if (!meta?.width || !meta?.height) return null;
+        return { buffer: data, width: meta.width, height: meta.height };
+    } catch (_) {
+        return null;
+    }
+}
+
+async function fetchValidatedImage(val, timeoutMs = 25000) {
+    if (Buffer.isBuffer(val)) return await validateImageBuffer(val);
+    if (typeof val === 'string' && /^https?:\/\//i.test(val)) {
+        try {
+            const res = await axios.get(val, { responseType: 'arraybuffer', timeout: timeoutMs });
+            return await validateImageBuffer(Buffer.from(res.data));
+        } catch (_) {
+            return null;
+        }
+    }
+    return null;
+}
+
+async function tryExternalUpscalers(jpegBuff, inMeta, scale) {
+    const providers = [
+        async () => {
+            let timer;
+            try {
+                const out = await Promise.race([
+                    upscaleImage(jpegBuff, scale),
+                    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 15000); })
+                ]);
+                return await validateImageBuffer(out);
+            } finally {
+                clearTimeout(timer);
+            }
+        },
+        async () => {
+            const form = new FormData();
+            form.append('image', new Blob([new Uint8Array(jpegBuff)], { type: 'image/jpeg' }), 'image.jpg');
+            form.append('scale', String(scale === 4 ? 4 : 2));
+            const res = await fetch('https://api2.pixelcut.app/image/upscale/v1', {
+                method: 'POST',
+                body: form,
+                headers: {
+                    Accept: 'application/json',
+                    Referer: 'https://pixelcut.app/',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'
+                },
+                signal: AbortSignal.timeout(12000)
+            });
+            if (!res.ok) return null;
+            const ctype = res.headers.get('content-type') || '';
+            if (ctype.startsWith('image/')) return await validateImageBuffer(Buffer.from(await res.arrayBuffer()));
+            const json = await res.json().catch(() => null);
+            return await fetchValidatedImage(json?.result_url || json?.url, 15000);
+        },
+        async () => {
+            const targetW = Math.min(inMeta.width * scale, MAX_UPSCALE_DIM);
+            const targetH = Math.min(inMeta.height * scale, MAX_UPSCALE_DIM);
+            const form = new FormData();
+            form.append('image_file', new Blob([new Uint8Array(jpegBuff)], { type: 'image/jpeg' }), 'image.jpg');
+            form.append('name', String(Math.floor(1e6 + Math.random() * 9e8)));
+            form.append('desiredWidth', String(targetW));
+            form.append('desiredHeight', String(targetH));
+            form.append('outputFormat', 'png');
+            form.append('compressionLevel', 'None');
+            form.append('anime', 'False');
+            const res = await fetch('https://api.upscalepics.com/upscale-to-size', {
+                method: 'POST',
+                body: form,
+                headers: {
+                    Accept: 'application/json',
+                    Origin: 'https://upscalepics.com',
+                    Referer: 'https://upscalepics.com/',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'
+                },
+                signal: AbortSignal.timeout(12000)
+            });
+            if (!res.ok) return null;
+            const json = await res.json().catch(() => null);
+            return await fetchValidatedImage(json?.bgRemoved || json?.result_url || json?.url, 15000);
+        },
+        async () => {
+            const res = await axios.post(
+                'https://lexica.qewertyy.dev/upscale',
+                { image_data: jpegBuff.toString('base64'), format: 'binary' },
+                { responseType: 'arraybuffer', timeout: 12000 }
+            );
+            return await validateImageBuffer(Buffer.from(res.data));
+        }
+    ];
+
+    for (const runProvider of providers) {
+        try {
+            const img = await runProvider();
+            if (img && img.width >= inMeta.width && img.height >= inMeta.height) {
+                return { ...img, mode: 'AI' };
+            }
+        } catch (_) {}
+    }
+    return null;
+}
+
+async function localSharpUpscale(rawBuff, inMeta, scale) {
+    let targetW = inMeta.width * scale;
+    let targetH = inMeta.height * scale;
+    const maxEdge = Math.max(targetW, targetH);
+    if (maxEdge > MAX_UPSCALE_DIM) {
+        const ratio = MAX_UPSCALE_DIM / maxEdge;
+        targetW = Math.max(1, Math.round(targetW * ratio));
+        targetH = Math.max(1, Math.round(targetH * ratio));
+    }
+    const pipeline = sharp(rawBuff, { animated: false })
+        .rotate()
+        .resize({ width: targetW, height: targetH, kernel: sharp.kernel.lanczos3, fit: 'fill' })
+        .sharpen({ sigma: 1.1, m1: 0.5, m2: 2.0 });
+    let out = await pipeline.clone().png({ compressionLevel: 6 }).toBuffer();
+    if (out.length > 10 * 1024 * 1024) {
+        out = await pipeline.jpeg({ quality: 94, mozjpeg: true }).toBuffer();
+    }
+    const validated = await validateImageBuffer(out);
+    return validated ? { ...validated, mode: 'HD' } : null;
+}
+
+async function upscaleMediaBuffer(rawBuff, scale = 2) {
+    if (!Buffer.isBuffer(rawBuff) || !rawBuff.length) return null;
+    try {
+        const { data: jpegBuff, info: inMeta } = await sharp(rawBuff, { animated: false })
+            .rotate()
+            .jpeg({ quality: 95 })
+            .toBuffer({ resolveWithObject: true });
+        if (!inMeta?.width || !inMeta?.height) return null;
+        const result = (await tryExternalUpscalers(jpegBuff, inMeta, scale)) || (await localSharpUpscale(rawBuff, inMeta, scale));
+        if (!result) return null;
+        return { ...result, inWidth: inMeta.width, inHeight: inMeta.height };
+    } catch (_) {
+        return null;
+    }
+}
+
 System({
-    pattern: "upscale", 
+    pattern: "(upscale|hd)", 
     fromMe: isPrivate,
     desc: "To upscale image", 
     type: "converter",
 }, async (message, match) => {
-    const types = ["imageMessage", "documentMessage", "albumMessage"];
-    if (!(types.includes(message.type) || (message.quoted && types.includes(message.reply_message.type)))) return message.reply("*Reply to an image*");
-    const list = message.quoted && message.reply_message.type === "albumMessage" ? (message.store.album.get(message.reply_message.id) || []) : [types.includes(message.type) ? message : message.reply_message];
+    const types = ["imageMessage", "documentMessage", "albumMessage", "stickerMessage"];
+    if (!(types.includes(message.type) || (message.quoted && types.includes(message.reply_message?.type)))) {
+        return await message.reply("*Reply to an image*");
+    }
+    const list = message.quoted && message.reply_message?.type === "albumMessage"
+        ? (message.store.album.get(message.reply_message.id) || [])
+        : [types.includes(message.type) ? message : message.reply_message];
     if (!list.length) return await message.reply("_Album media not found_");
+
+    const requestedScale = parseInt((match || "").trim(), 10);
+    const scale = requestedScale === 4 ? 4 : 2;
+    let processed = 0;
+
     for (const m of list) {
-        const { buff, mime } = await message.client.save(m);
-        if (!mime.startsWith('image/')) continue;
-        const msg = await message.reply("*Upscaled image it can take upto 3 minutes*");
-        let out = await upscaleImage(buff);
-        if (!out) { await msg.edit("*Error occurred while upscaling the image*"); continue; };
-        await msg.edit("*Almost done*");
-        await message.reply(out, {}, "image");
-        await msg.edit("*Upscaled image*");
-    };
+        const saved = await message.client.save(m).catch(() => null);
+        const mime = saved?.mime || "";
+        if (!saved?.buff || (!mime.startsWith('image/') && mime !== 'application/octet-stream')) continue;
+        processed++;
+        const msg = await message.reply("_Upscaling image, please wait..._").catch(() => null);
+        const out = await upscaleMediaBuffer(saved.buff, scale);
+        if (!out) {
+            try {
+                if (msg?.edit) await msg.edit("*Error occurred while upscaling the image*");
+                else await message.reply("*Error occurred while upscaling the image*");
+            } catch (_) {}
+            continue;
+        }
+        const caption = `*Upscaled (${out.mode})* • ${out.inWidth}x${out.inHeight} → ${out.width}x${out.height}`;
+        try {
+            await message.reply(out.buffer, { caption }, "image");
+        } catch (_) {
+            await message.send(out.buffer, { caption }, "image");
+        }
+        try {
+            if (msg?.edit) await msg.edit("*Upscaled image*");
+        } catch (_) {}
+    }
+    if (!processed) return await message.reply("*Reply to a valid image*");
     return true;
 });
 

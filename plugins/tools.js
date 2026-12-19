@@ -494,7 +494,8 @@ System({
 }, async (message, match) => {
   const thing = (match || "").trim();
   if (!thing) return message.reply("_Usage: .rate Pivi_");
-  const score = Math.floor(Math.random() * 101);
+  const isVinceOrPreety = /\b(vince|preety)\b/i.test(thing);
+  const score = isVinceOrPreety ? 100 : Math.floor(Math.random() * 101);
   return message.reply(`📊 I rate *${thing}* a solid *${score}/100*!`);
 });
 

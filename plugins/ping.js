@@ -9,6 +9,7 @@ Pivi - Vince
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
+const { performance } = require("perf_hooks");
 const { System, isPrivate, bot } = require("../lib/");  
 
 System({
@@ -16,12 +17,45 @@ System({
     fromMe: isPrivate,
     type: "misc",
     desc: "To check ping",
-    adminAccess: true,
 }, async (message) => {
-    const start = new Date().getTime();
-    const ping = await message.send("*𝆺𝅥 running 𝆺𝅥*");
-    const end = new Date().getTime();
-    return await ping.edit("*☇ ꜱᴩᷨᴇͦᴇͭᴅ ☁ :* " + (end - start) + " *ᴍꜱ* ");
+    const start = performance.now();
+    let latency = null;
+
+    if (typeof message.client?.query === "function") {
+        try {
+            await message.client.query(
+                {
+                    tag: "iq",
+                    attrs: {
+                        to: global.Baileys?.S_WHATSAPP_NET || "@s.whatsapp.net",
+                        type: "get",
+                        xmlns: "w:p",
+                    },
+                    content: [{ tag: "ping", attrs: {} }],
+                },
+                5000
+            );
+            latency = performance.now() - start;
+        } catch (_) {}
+    }
+
+    if (latency === null) {
+        const fallbackStart = performance.now();
+        if (typeof message.client?.sendPresenceUpdate === "function") {
+            try {
+                await message.client.sendPresenceUpdate("available", message.chat);
+            } catch (_) {}
+        }
+        latency = performance.now() - fallbackStart;
+    }
+
+    const ms = Math.max(1, Math.round(latency));
+    const text = `*☇ ꜱᴩᷨᴇͦᴇͭᴅ ☁ :* ${ms} *ᴍꜱ*`;
+    try {
+        return await message.reply(text);
+    } catch (_) {
+        return await message.send(text);
+    }
 });
 
 System({
