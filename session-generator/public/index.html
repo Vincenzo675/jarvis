@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jarvis Local Session Generator</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-hover: #16a34a;
+      --blue: #38bdf8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 16px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--bg);
+      padding: 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin: 18px 0;
+    }
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab.active {
+      background: var(--card-2);
+      color: var(--text);
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"], input[type="tel"] {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus {
+      border-color: var(--blue);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 0 18px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    button.btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #052e16;
+      width: 100%;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .btn-secondary:hover { background: #293548; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+    .output-box {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      text-align: center;
+      display: none;
+    }
+    .output-box.visible { display: block; }
+    .status-line {
+      font-size: 0.9rem;
+      color: var(--blue);
+      margin-bottom: 12px;
+      font-weight: 500;
+    }
+    .status-line.error { color: #fca5a5; }
+    .status-line.success { color: var(--accent); }
+    .pairing-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 2rem;
+      letter-spacing: 0.18em;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--card-2);
+      border: 1px dashed var(--blue);
+      border-radius: 12px;
+      padding: 14px 20px;
+      display: inline-block;
+      margin: 8px 0 12px;
+      user-select: all;
+    }
+    .qr-img {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 12px;
+      max-width: 260px;
+      width: 100%;
+      margin: 6px auto 12px;
+      display: block;
+    }
+    .session-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .session-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .session-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .session-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Jarvis Session Generator <span class="badge">Local</span></h1>
+      <p class="subtitle">Link WhatsApp locally and save the session directly into <code>database.db</code> &amp; <code>config.env</code>.</p>
+
+      <div class="tabs">
+        <button class="tab active" data-mode="pairing" id="tabPairing">Pairing Code</button>
+        <button class="tab" data-mode="qr" id="tabQr">QR Code</button>
+      </div>
+
+      <div class="field">
+        <label for="sessionIdInput">Session ID</label>
+        <div class="row">
+          <input type="text" id="sessionIdInput" placeholder="Jarvis;XXXXXXXX" />
+          <button type="button" class="btn btn-secondary" id="randomIdBtn">New ID</button>
+        </div>
+      </div>
+
+      <div class="field" id="phoneField">
+        <label for="phoneInput">WhatsApp Phone Number (with country code, no +)</label>
+        <input type="tel" id="phoneInput" placeholder="e.g. 916909297247" />
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="saveToEnvCheck" checked />
+        <span>Automatically update <code>SESSION_ID</code> in <code>config.env</code> when linked</span>
+      </label>
+
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="startBtn">Generate Pairing Code</button>
+        <button type="button" class="btn btn-secondary hidden" id="stopBtn">Stop</button>
+      </div>
+
+      <div class="output-box" id="outputBox">
+        <div class="status-line" id="statusText">Initializing...</div>
+        <div id="qrArea" class="hidden">
+          <img id="qrImage" class="qr-img" alt="WhatsApp QR Code" />
+        </div>
+        <div id="pairingArea" class="hidden">
+          <div class="pairing-code" id="pairingCodeText">---- ----</div>
+          <div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyCodeBtn">Copy Code</button>
+          </div>
+        </div>
+        <div id="connectedArea" class="hidden">
+          <p id="connectedDetails" style="margin: 8px 0 12px; color: var(--text);"></p>
+          <div class="row" style="justify-content: center;">
+            <a id="downloadCredsLink" class="btn btn-secondary btn-sm" style="text-decoration:none;" download="creds.json">Download creds.json</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0; font-size:1.1rem;">Saved Sessions in database.db</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="refreshSessionsBtn">Refresh</button>
+      </div>
+      <div id="sessionsList" style="margin-top:10px; color:var(--muted); font-size:0.9rem;">
+        Loading...
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const clientId = "c_" + Math.random().toString(36).slice(2, 10);
+    let currentMode = "pairing";
+    let currentEnvSessionId = "";
+
+    const tabPairing = document.getElementById("tabPairing");
+    const tabQr = document.getElementById("tabQr");
+    const phoneField = document.getElementById("phoneField");
+    const phoneInput = document.getElementById("phoneInput");
+    const sessionIdInput = document.getElementById("sessionIdInput");
+    const saveToEnvCheck = document.getElementById("saveToEnvCheck");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const randomIdBtn = document.getElementById("randomIdBtn");
+    const outputBox = document.getElementById("outputBox");
+    const statusText = document.getElementById("statusText");
+    const qrArea = document.getElementById("qrArea");
+    const qrImage = document.getElementById("qrImage");
+    const pairingArea = document.getElementById("pairingArea");
+    const pairingCodeText = document.getElementById("pairingCodeText");
+    const copyCodeBtn = document.getElementById("copyCodeBtn");
+    const connectedArea = document.getElementById("connectedArea");
+    const connectedDetails = document.getElementById("connectedDetails");
+    const downloadCredsLink = document.getElementById("downloadCredsLink");
+    const sessionsList = document.getElementById("sessionsList");
+    const refreshSessionsBtn = document.getElementById("refreshSessionsBtn");
+
+    function setMode(mode) {
+      currentMode = mode;
+      tabPairing.classList.toggle("active", mode === "pairing");
+      tabQr.classList.toggle("active", mode === "qr");
+      phoneField.classList.toggle("hidden", mode === "qr");
+      startBtn.textContent = mode === "pairing" ? "Generate Pairing Code" : "Generate QR Code";
+    }
+
+    tabPairing.addEventListener("click", () => setMode("pairing"));
+    tabQr.addEventListener("click", () => setMode("qr"));
+
+    function setStatus(msg, type = "") {
+      outputBox.classList.add("visible");
+      statusText.className = "status-line" + (type ? " " + type : "");
+      statusText.textContent = msg;
+    }
+
+    function resetOutput() {
+      qrArea.classList.add("hidden");
+      pairingArea.classList.add("hidden");
+      connectedArea.classList.add("hidden");
+    }
+
+    function generateLocalId() {
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      let out = "Jarvis;";
+      for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    randomIdBtn.addEventListener("click", () => {
+      sessionIdInput.value = generateLocalId();
+    });
+
+    copyCodeBtn.addEventListener("click", async () => {
+      const code = pairingCodeText.textContent.trim();
+      await navigator.clipboard.writeText(code);
+      copyCodeBtn.textContent = "Copied!";
+      setTimeout(() => (copyCodeBtn.textContent = "Copy Code"), 1500);
+    });
+
+    async function loadConfigAndSessions() {
+      const res = await fetch("/api/config");
+      const data = await res.json();
+      currentEnvSessionId = data.currentSessionId || "";
+      if (!sessionIdInput.value) {
+        sessionIdInput.value = data.currentSessionId || data.suggestedSessionId;
+      }
+      renderSessions(data.sessions || []);
+    }
+
+    async function refreshSessions() {
+      const res = await fetch("/api/sessions");
+      const data = await res.json();
+      renderSessions(data.sessions || []);
+    }
+
+    function renderSessions(sessions) {
+      if (!sessions.length) {
+        sessionsList.innerHTML = "<p style='margin:6px 0 0;'>No sessions saved in database.db yet.</p>";
+        return;
+      }
+      sessionsList.innerHTML = "";
+      for (const s of sessions) {
+        const div = document.createElement("div");
+        div.className = "session-item";
+        const isActive = s.sessionId === currentEnvSessionId;
+        div.innerHTML = `
+          <div class="session-meta">
+            <span class="session-id">${s.sessionId} ${isActive ? '<span class="badge">Active in config.env</span>' : ''}</span>
+            <span class="session-sub">Updated: ${new Date(s.updatedAt).toLocaleString()}</span>
+          </div>
+          <div class="actions">
+            ${!isActive ? `<button class="btn btn-secondary btn-sm use-btn">Use in config.env</button>` : ""}
+            <a class="btn btn-secondary btn-sm" style="text-decoration:none;" href="/api/download?sessionId=${encodeURIComponent(s.sessionId)}">creds.json</a>
+            <button class="btn btn-danger btn-sm del-btn">Delete</button>
+          </div>
+        `;
+        const useBtn = div.querySelector(".use-btn");
+        if (useBtn) {
+          useBtn.addEventListener("click", async () => {
+            await fetch("/api/use-session", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ sessionId: s.sessionId }),
+            });
+            currentEnvSessionId = s.sessionId;
+            sessionIdInput.value = s.sessionId;
+            refreshSessions();
+          });
+        }
+        div.querySelector(".del-btn").addEventListener("click", async () => {
+          await fetch("/api/delete-session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: s.sessionId }),
+          });
+          refreshSessions();
+        });
+        sessionsList.appendChild(div);
+      }
+    }
+
+    refreshSessionsBtn.addEventListener("click", refreshSessions);
+
+    const evtSource = new EventSource(`/api/events?clientId=${encodeURIComponent(clientId)}`);
+
+    evtSource.addEventListener("status", (e) => {
+      const data = JSON.parse(e.data);
+      setStatus(data.message, data.state === "connected" ? "success" : "");
+    });
+
+    evtSource.addEventListener("qr", (e) => {
+      const data = JSON.parse(e.data);
+      resetOutput();
+      qrImage.src = data.dataUrl;
+      qrArea.classList.remove("hidden");
+    });
+
+    evtSource.addEventListener("pairing_code", (e) => {
+      const data = JSON.parse(e.data);
+      resetOutput();
+      pairingCodeText.textContent = data.formatted || data.code;
+      pairingArea.classList.remove("hidden");
+    });
+
+    evtSource.addEventListener("connected", (e) => {
+      const data = JSON.parse(e.data);
+      resetOutput();
+      stopBtn.classList.add("hidden");
+      setStatus("Session linked and saved!", "success");
+      const userLabel = data.user?.id ? `${data.user.name || "WhatsApp"} (${data.user.id.split(":")[0]})` : "WhatsApp account";
+      connectedDetails.innerHTML = `Connected as <strong>${userLabel}</strong>.<br>Session ID: <code>${data.sessionId}</code>${data.savedToEnv ? " (saved to <code>config.env</code>)" : ""}`;
+      downloadCredsLink.href = `/api/download?sessionId=${encodeURIComponent(data.sessionId)}`;
+      connectedArea.classList.remove("hidden");
+      if (data.savedToEnv) currentEnvSessionId = data.sessionId;
+      refreshSessions();
+    });
+
+    evtSource.addEventListener("error", (e) => {
+      if (!e.data) return;
+      const data = JSON.parse(e.data);
+      setStatus(data.message || "An error occurred.", "error");
+      stopBtn.classList.add("hidden");
+    });
+
+    startBtn.addEventListener("click", async () => {
+      resetOutput();
+      stopBtn.classList.remove("hidden");
+      setStatus("Starting...");
+      await fetch("/api/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          mode: currentMode,
+          phoneNumber: phoneInput.value,
+          sessionId: sessionIdInput.value,
+          saveToEnv: saveToEnvCheck.checked,
+        }),
+      });
+    });
+
+    stopBtn.addEventListener("click", async () => {
+      await fetch("/api/stop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId }),
+      });
+      stopBtn.classList.add("hidden");
+      resetOutput();
+    });
+
+    loadConfigAndSessions();
+  </script>
+</body>
+</html>
