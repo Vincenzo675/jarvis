@@ -16,7 +16,7 @@ System({
   fromMe: isPrivate,
   allowBot: true,
   type: "game",
-  desc: "Chess: play vs bot or challenge someone (.chess @user)",
+  desc: "Chess: play vs bot or 2-player (.chess @user | .chess pvp)",
 }, async (m, match) => chess.onCommand(m, match));
 
 System({
