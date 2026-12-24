@@ -248,6 +248,28 @@ async function startServer() {
         }, 2000);
       }
 
+      let initialSyncSettled = false;
+      const finishSessionAndCleanup = async () => {
+        if (entry.cancelled || initialSyncSettled) return;
+        initialSyncSettled = true;
+        try {
+          await auth.saveCredentials();
+          await auth.saveSession();
+          await CustomAuthState.saveAllSessions();
+        } catch (_) {}
+        cleanupSocket(entry);
+      };
+
+      sock.ev.on("messaging-history.set", async () => {
+        try {
+          await auth.saveCredentials();
+          await auth.saveSession();
+        } catch (_) {}
+        setTimeout(() => {
+          finishSessionAndCleanup();
+        }, 1000);
+      });
+
       sock.ev.on("connection.update", async (update) => {
         if (entry.cancelled) return;
         const { connection, lastDisconnect, qr } = update;
@@ -291,9 +313,10 @@ async function startServer() {
               message: "Session linked and saved to database.db!",
             });
 
+            // Allow time for INITIAL_BOOTSTRAP / APP_STATE_SYNC_KEY_SHARE / LID mappings before disconnecting
             setTimeout(() => {
-              cleanupSocket(entry);
-            }, 1500);
+              finishSessionAndCleanup();
+            }, 6000);
           } catch (err) {
             sendSSE(clientId, "error", { message: `Failed saving session: ${err.message}` });
           }
